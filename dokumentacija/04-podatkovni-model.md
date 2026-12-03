@@ -20,3 +20,5 @@ Podatki so v **Supabase (PostgreSQL)**, fotografije v Supabase Storage (v bazi j
 - **Napaka** ima svoje stanovanje, zato filter »napake v stanovanju 12 / v kopalnicah« deluje tudi pri nalogi za celo stavbo. Pogled `naloga_po_stanovanju` razvije »celo stavbo« in »nadstropje« v posamezna stanovanja.
 - **Zaloga materiala** se ne shranjuje, ampak izračuna iz premikov (naročilo + dokup − poraba − vračilo).
 - **Pravice (RLS):** inženir vidi samo projekte, kjer je član; direktor vse projekte svojega podjetja in edini odobri zahtevke.
+
+> **Implementation:** `supabase/migrations/` uses English table and column names. The mapping, status values and temporary access rights are in [Local development](razvoj-lokalno.md#database).

@@ -62,6 +62,10 @@ Za zagon aplikacije potrebujemo:
 
    Dokler Supabase še ni povezan, zadošča `flutter run`.
 
+## Local database
+
+Setting up the local Supabase, test accounts and connecting a phone: [Local development](dokumentacija/razvoj-lokalno.md).
+
 ## Preverjanje kode
 
 Za analizo kode in zagon testov uporabimo:

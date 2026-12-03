@@ -50,3 +50,7 @@ app.*.map.json
 # Skrivnosti (ključi Supabase ipd.)
 .env
 *.env
+
+# App configuration: only *.example.json files are committed
+env/*.json
+!env/*.example.json
