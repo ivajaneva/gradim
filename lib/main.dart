@@ -1,7 +1,20 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const GradimApp());
+import 'app/missing_config_app.dart';
+import 'core/config/env.dart';
+import 'core/supabase/supabase_setup.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (!Env.isConfigured) {
+    runApp(const MissingConfigApp());
+    return;
+  }
+
+  await initSupabase();
+  runApp(const ProviderScope(child: GradimApp()));
 }
 
 class GradimApp extends StatelessWidget {
