@@ -75,7 +75,7 @@ flutter analyze
 flutter test
 ```
 
-Preverjanja se samodejno izvajajo tudi z GitHub Actions ob spremembah v repozitoriju.
+Ob vsakem push in pull requestu v vejo `main` ali `dev` GitHub Actions samodejno zažene analizo kode, teste in zgradi APK. Zgrajen `app-debug.apk` je na voljo za prenos v zavihku **Actions** (razdelek *Artifacts*) in ga lahko namestimo na Android telefon.
 
 ## Dokumentacija
 
