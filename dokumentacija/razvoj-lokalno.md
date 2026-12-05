@@ -1,106 +1,199 @@
-# Local development: Supabase
+# Lokalni razvoj s Supabase
 
-We have no development server. Everyone runs their own database locally, with the same schema and test data.
+Razvoj poteka brez skupnega razvojnega strežnika. Vsak razvijalec uporablja
+svojo lokalno podatkovno bazo z enako shemo in testnimi podatki.
 
-## Prerequisites
+## Predpogoji
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/), **running**
-- [Node.js](https://nodejs.org/) 20 or newer (only used to run the Supabase CLI through `npx`)
+- Zagnan [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- [Node.js](https://nodejs.org/) 20 ali novejši (uporabljamo ga samo za zagon Supabase CLI prek `npx`)
 
-Everyone uses the same CLI version, **3.5.0**, so nothing has to be installed globally.
+Vsi uporabljamo isto različico Supabase CLI, **3.5.0**, zato globalna
+namestitev ni potrebna.
 
-## Running it
+## Zagon
 
-Run from the repository root:
+Ukaze zaženi v korenu repozitorija.
 
 ```bash
-npx supabase@3.5.0 start      # start; the first run downloads images and takes a few minutes
-npx supabase@3.5.0 db reset   # recreate the database from migrations + seed.sql
-npx supabase@3.5.0 status     # addresses and keys
-npx supabase@3.5.0 stop       # stop (data is kept)
+npx supabase@3.5.0 start      # zagon, ki ob prvi izvedbi prenese slike vsebnikov in traja nekaj minut
+npx supabase@3.5.0 db reset   # ponovno ustvari bazo iz migracij in seed.sql
+npx supabase@3.5.0 status     # prikaže naslove in ključe
+npx supabase@3.5.0 stop       # ustavi storitve in ohrani podatke
 ```
 
-The first `start` already applies the migrations and the test data. Run `db reset` after pulling new migrations or whenever you want clean data. It deletes everything you entered yourself.
+Prvi lokalni `supabase start` uporabi migracije in naloži začetne podatke.
 
-| What | Address |
+Po prevzemu novih migracij, začetnih podatkov ali sprememb konfiguracije iz
+veje `dev` lahko lokalno okolje v celoti pripraviš znova. Iz zgornjega seznama
+zaženi najprej `start` in nato `db reset`. Če se je konfiguracija spremenila
+in storitve že tečejo, jih pred zagonom ustavi z `stop`.
+
+Ukaz `db reset` znova ustvari lokalno bazo in **izbriše obstoječe lokalne
+podatke**, vključno z ročno vnesenimi podatki. Ponovni uvoz fotografij lahko
+prepiše datoteke na istih poteh v shrambi.
+
+| Storitev | Naslov |
 |---|---|
-| API (used by the app) | `http://127.0.0.1:54321` |
-| Studio (browse tables) | `http://127.0.0.1:54323` |
+| API (za aplikacijo) | `http://127.0.0.1:54321` |
+| Studio (pregled tabel) | `http://127.0.0.1:54323` |
 | PostgreSQL | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
 
-Only the services we use are enabled: database, auth, REST API, gateway, storage and Studio. Realtime, Edge Functions, the test mail server and log analytics are off in `supabase/config.jsonc`; enable a section there when a feature needs it.
+Omogočene so samo storitve, ki jih uporabljamo, in sicer podatkovna baza,
+avtentikacija, REST API, prehod API, shramba in Studio. Realtime, Edge
+Functions, testni poštni strežnik in analitika dnevnikov so v
+`supabase/config.jsonc` izklopljeni. Ko funkcionalnost potrebuje katero od teh
+storitev, jo omogoči v ustreznem razdelku konfiguracije.
 
-## Test accounts
+### Lokalne naslovne fotografije
 
-All accounts use the password **`Gradim123!`**.
+Fotografije v `supabase/seed_images/` so demonstracijski podatki, ustvarjeni z
+umetno inteligenco. Pri prvem lokalnem zagonu in pri `db reset` Supabase CLI
+samodejno naloži naslovni fotografiji projektov Liman 4 in Zlatibor.
+Nastavitev `objects_path` v `supabase/config.jsonc` kaže na
+`supabase/seed_images/photos/`. Pot datoteke glede na to mapo postane njena
+pot v shrambi. `supabase/seed.sql` isto pot zapiše v `project.image_path`.
 
-| E-mail | Name | Role | Projects |
+```text
+supabase/seed_images/
+├── photos/
+│   ├── 40000000-0000-0000-0000-000000000001/cover.jpg
+│   └── 40000000-0000-0000-0000-000000000002/cover.jpg
+├── defect_cracked_tile.jpg
+├── defect_peeling_paint.jpg
+├── task_electrical.jpg
+├── task_finished_floor.jpg
+├── task_painting.jpg
+└── task_tiling.jpg
+```
+
+Samodejni uvoz zajema datoteki v mapi `photos/`. Preostalih šest slik je
+namenjenih prihodnji razširitvi lokalnih začetnih podatkov za naloge in napake.
+
+Če shramba `photos` že obstaja, se lahko med interaktivnim `db reset` prikaže
+vprašanje za potrditev.
+
+```text
+Bucket photos already exists. Do you want to overwrite its properties?
+```
+
+Potrditev uporabi nastavitve shrambe iz `config.jsonc`. Vprašanje se nanaša na
+lastnosti shrambe. Uvoz datotek lahko tudi ob zavrnitvi prepisa teh lastnosti
+prepiše fotografiji na njunih poteh.
+
+## Testni računi
+
+Vsi računi uporabljajo geslo **`Gradim123!`**.
+
+| E-pošta | Ime | Vloga | Projekti |
 |---|---|---|---|
-| `director@gradim.test` | Marko Jović | director | all (not listed as a member) |
+| `director@gradim.test` | Marko Jović | director | vsi (brez zapisa o članstvu) |
 | `engineer1@gradim.test` | Ana Stanković | engineer | Liman 4 Residential Building |
 | `engineer2@gradim.test` | Nikola Perić | engineer | Zlatibor Family House |
 
-Self-registration is enabled (`auth.enable_signup` in `supabase/config.jsonc`). A self-registered account has no `profile` row, so no role or company, but under the temporary access rights below it can still read all rows. For a permanent test account, extend `supabase/seed.sql`.
+Samostojna registracija je omogočena (`auth.enable_signup` v
+`supabase/config.jsonc`). Samostojno registriran račun nima zapisa v tabeli
+`profile`, zato nima vloge ali podjetja. Po spodaj opisanih začasnih pravilih
+dostopa lahko vseeno bere vse vrstice. Za trajni testni račun dopolni
+`supabase/seed.sql`.
 
-## App configuration
+## Integracijski testi shrambe fotografij
 
-Copy `env/local.example.json` to `env/local.json` (not committed) and fill it in:
+Poleg [osnovnih predpogojev](#predpogoji) potrebuješ Dart SDK 3.13.5 ali
+novejšo različico iz veje 3.x ter zagnan lokalni Supabase z uporabljenimi
+migracijami in začetnimi podatki. Testi se izvajajo v ločenem paketu z `dart test`.
 
-- `SUPABASE_URL`: see the table below
-- `SUPABASE_ANON_KEY`: the *publishable* key printed by `npx supabase@3.5.0 status`
+Ukaze zaženi v PowerShellu iz korena repozitorija.
+
+```powershell
+$supabaseStatus = npx.cmd supabase@3.5.0 status -o json | ConvertFrom-Json
+$env:SUPABASE_ANON_KEY = $supabaseStatus.ANON_KEY
+$env:SUPABASE_SERVICE_ROLE_KEY = $supabaseStatus.SERVICE_ROLE_KEY
+
+Push-Location supabase/tests/integration/dart
+try {
+    dart pub get
+    dart test --reporter expanded
+} finally {
+    Pop-Location
+}
+```
+
+Pričakovani rezultat je **`+47: All tests passed!`**. Ključ `service_role` se
+uporablja samo za pripravo in čiščenje testnih podatkov. Pravice dostopa se
+preverjajo s prijavami testnih uporabnikov in z neprijavljenim dostopom.
+
+## Nastavitve aplikacije
+
+Kopiraj `env/local.example.json` v `env/local.json` in vnesi spodnji vrednosti.
+Datoteka `env/local.json` ostane lokalna.
+
+- Za `SUPABASE_URL` uporabi naslov iz spodnje tabele.
+- Za `SUPABASE_ANON_KEY` uporabi javni ključ, ki ga izpiše `npx supabase@3.5.0 status`.
 
 ```bash
 flutter run --dart-define-from-file=env/local.json
 ```
 
-The app does not read these values yet; the Supabase client is added in issue #5.
+Aplikacija bo ti vrednosti brala, ko bo v okviru opravila #5 dodan odjemalec
+Supabase.
 
-## Connecting a phone
+## Povezava s telefonom
 
-| Where the app runs | `SUPABASE_URL` |
+| Okolje za zagon aplikacije | `SUPABASE_URL` |
 |---|---|
-| Android emulator | `http://10.0.2.2:54321` |
-| Real phone | `http://<computer IP>:54321` |
+| Emulator Android | `http://10.0.2.2:54321` |
+| Fizični telefon | `http://<computer IP>:54321` |
 
-For a real phone, the phone and the computer must be on the same Wi-Fi network.
+Pri uporabi fizičnega telefona morata biti telefon in računalnik povezana
+v isto omrežje Wi-Fi.
 
-1. Find the computer's IP address: `ipconfig` on Windows (the IPv4 address of the **Wi-Fi / WLAN** adapter), `ipconfig getifaddr en0` on macOS. Ignore virtual adapters (VirtualBox, WSL, Hyper-V), which also show an IP.
-2. Open this in the **phone's browser** (emulator: use `10.0.2.2`):
+1. Poišči naslov IP računalnika. V sistemu Windows zaženi `ipconfig` in uporabi naslov IPv4 vmesnika **Wi-Fi / WLAN**. V sistemu macOS zaženi `ipconfig getifaddr en0`. Prezri navidezne vmesnike (VirtualBox, WSL, Hyper-V), ki imajo prav tako naslov IP.
+2. Spodnji naslov odpri v **brskalniku na telefonu**. V emulatorju uporabi `10.0.2.2`.
 
    ```
    http://<computer IP>:54321/auth/v1/health?apikey=<publishable key>
    ```
 
-3. A reply containing `"name":"GoTrue"` means the phone reaches the local database.
+3. Odgovor, ki vsebuje `"name":"GoTrue"`, potrdi, da telefon doseže lokalno bazo.
 
-If the page does not load:
+Če se stran ne naloži, preveri naslednje.
 
-- Windows Firewall may be blocking the port. In an **administrator** PowerShell:
+- Požarni zid Windows morda blokira vrata. Ukaz zaženi v PowerShellu **s skrbniškimi pravicami**.
 
   ```powershell
   New-NetFirewallRule -DisplayName "Supabase local" -Direction Inbound -Protocol TCP -LocalPort 54321 -Action Allow
   ```
 
-- Some networks (guest or university Wi-Fi) block traffic between devices. Use a phone hotspot or a home network.
-- The IP address changes when you switch networks.
+- Nekatera omrežja Wi-Fi, denimo omrežja za goste ali univerzitetna omrežja, blokirajo promet med napravami. Uporabi mobilno dostopno točko ali domače omrežje.
+- Naslov IP se spremeni, ko zamenjaš omrežje.
 
-> The local keys and test passwords are public. Do not leave Supabase running on a public network, and remove the firewall rule when you no longer need it (`Remove-NetFirewallRule -DisplayName "Supabase local"`).
+> Lokalni ključi in testna gesla so javni. Supabase ustavi pred priklopom
+> na javno omrežje. Pravilo požarnega zidu odstrani, ko ga ne potrebuješ več
+> (`Remove-NetFirewallRule -DisplayName "Supabase local"`).
 
-## Database
+<a name="database"></a>
 
-- Schema: `supabase/migrations/`. Change it by **adding a new migration** (`npx supabase@3.5.0 migration new <name>`), not by editing a merged one and not by clicking in Studio.
-- Test data: `supabase/seed.sql`.
-- New tables are not exposed automatically: each migration must `grant` access, enable RLS and add policies.
+## Podatkovna baza
 
-### Temporary access rights
+- Shema je v `supabase/migrations/`. Spremembe sheme dodajaj z **novo migracijo** (`npx supabase@3.5.0 migration new <name>`). Že združene migracije ohrani, spremembe pa izvedi prek migracij tudi pri delu s Studiem.
+- Testni podatki so v `supabase/seed.sql`.
+- Vsaka migracija z novo tabelo mora izrecno dodeliti dostop z `grant`, omogočiti RLS in dodati pravila dostopa.
 
-For now every signed-in user can **read all rows**, nobody can write from the app, and anonymous users get nothing. This means an engineer currently sees all projects. Feature issues replace the `temp_read_authenticated` policies with role-based rules.
+### Začasne pravice dostopa
 
-### Names compared to the data model
+Za zdaj lahko vsak prijavljeni uporabnik **bere vse vrstice**. Zapisovanje
+iz aplikacije je onemogočeno, neprijavljeni uporabniki pa nimajo dostopa.
+Inženir zato trenutno vidi vse projekte. Pravila `temp_read_authenticated`
+se v okviru opravil za posamezne funkcionalnosti nadomeščajo s pravili glede
+na vlogo uporabnika.
 
-The database uses English names; [the data model](04-podatkovni-model.md) and the issues use Slovene ones.
+### Primerjava imen s podatkovnim modelom
 
-| Model | Database | Model | Database |
+Podatkovna baza uporablja angleška imena, [podatkovni model](04-podatkovni-model.md)
+in opravila pa slovenska.
+
+| Model | Podatkovna baza | Model | Podatkovna baza |
 |---|---|---|---|
 | podjetje | `company` | naloga | `task` |
 | profil | `profile` | naloga_stanovanje | `task_apartment` |
@@ -111,9 +204,9 @@ The database uses English names; [the data model](04-podatkovni-model.md) and th
 | nadstropje | `floor` | material | `material` |
 | stanovanje | `apartment` | premik_materiala | `material_movement` |
 | tip_prostora | `room_type` | zahtevek_material | `material_request` |
-| izvajalec | `contractor` | naloga_po_stanovanju (view) | `task_by_apartment` |
+| izvajalec | `contractor` | naloga_po_stanovanju (pogled) | `task_by_apartment` |
 
-| Field | Values |
+| Polje | Vrednosti |
 |---|---|
 | `profile.role` | `director`, `engineer` |
 | `project.type` | `residential_building`, `house`, `apartment_renovation`, `commercial_space` |
