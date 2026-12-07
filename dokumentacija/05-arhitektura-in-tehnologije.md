@@ -1,19 +1,37 @@
-# 6. Načrt razvoja
+# 5. Arhitektura in tehnologije
 
-Naloge si člani ekipe razdelijo sproti prek GitHub Issues.
+Gradim uporablja Flutter za mobilni odjemalec ter Supabase za prijavo,
+podatkovno bazo PostgreSQL in shrambo datotek.
 
-## Mejniki
+## Shramba fotografij
 
-| Mejnik | Okvirni rok | Vsebina |
-|---|---|---|
-| **M1** Načrtovanje | 20. 11. 2026 | dokumentacija, mockupi, repozitorij, Issues, CI |
-| **M2** Osnova | sredina decembra | prijava, projekti z nadstropji in stanovanji, faze in naloge, navigacija |
-| **M3** Ključne funkcije | sredina januarja | napake in Viber, koledar, material in zahtevki, izvajalci, RLS, push, lokalna kopija |
-| **M4** Zaključek | konec januarja | pregled podjetja, testi, popravki po povratnih informacijah naročnika, predstavitev |
+Fotografije so v zasebni shrambi `photos`. Največja dovoljena velikost datoteke
+je 5 MiB, dovoljen tip MIME pa je `image/jpeg`.
 
-## Način dela
+| Namen | Pot v shrambi | Polje v podatkovni bazi |
+| --- | --- | --- |
+| Naslovna fotografija projekta | `{project_id}/cover.jpg` | `project.image_path` |
+| Fotografija naloge | `{project_id}/tasks/{photo_id}.jpg` | `photo.storage_path` |
+| Fotografija napake | `{project_id}/defects/{photo_id}.jpg` | `photo.storage_path` |
 
-- Vsaka naloga je **GitHub Issue** (odgovorni, prioriteta, mejnik); tabla v GitHub Projects: *Todo → In progress → Review → Done*.
-- Vsaka naloga na svoji veji (`feature/9-prijava-napake`), v `main` samo prek **pull requesta** z zelenim CI in pregledom drugega člana.
-- Naloga je končana, ko deluje na napravi, CI je zelen in je pregledana.
-- Tedenski kratek sestanek ekipe.
+Identifikatorji v poteh so UUID-ji. Polji v podatkovni bazi hranita pot
+znotraj shrambe `photos`.
+
+### Dostop do fotografij
+
+Pravila RLS na `storage.objects` preverijo pot, obstoj projekta in dostop
+prijavljenega uporabnika.
+
+| Uporabnik | Naslovna fotografija | Fotografije nalog in napak |
+| --- | --- | --- |
+| Direktor podjetja, ki mu pripada projekt | Branje, nalaganje, zamenjava, brisanje | Branje, nalaganje, zamenjava, brisanje |
+| Inženir istega podjetja, ki je član projekta | Branje | Branje, nalaganje, zamenjava, brisanje |
+| Neprijavljeni uporabniki in uporabniki brez dostopa do projekta | Brez dostopa | Brez dostopa |
+
+Uporabnik s pravico branja lahko fotografijo prenese neposredno s prijavljeno
+sejo (`download`) ali ustvari časovno omejeno podpisano povezavo
+(`createSignedUrl`). Povezavo lahko do izteka uporabi vsak, ki jo ima.
+
+Podpisano nalaganje in neposredno premikanje ali preimenovanje datotek sta
+onemogočena. Uporabnik s pravico pisanja lahko zamenja vsebino na obstoječi
+poti z `update`.

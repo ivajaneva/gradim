@@ -138,15 +138,15 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
-    // Uncomment to configure local storage buckets
-    // "buckets": {
-    //   "images": {
-    //     "public": false,
-    //     "file_size_limit": "50MiB",
-    //     "allowed_mime_types": ["image/png", "image/jpeg"],
-    //     "objects_path": "./images"
-    //   }
-    // },
+    // Seed the two project cover photos into local Storage.
+    "buckets": {
+      "photos": {
+        "public": false,
+        "file_size_limit": "5MiB",
+        "allowed_mime_types": ["image/jpeg"],
+        "objects_path": "./seed_images/photos"
+      }
+    },
 
     // Allow connections via S3 compatible clients
     "s3_protocol": {

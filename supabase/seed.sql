@@ -101,17 +101,19 @@ insert into public.room_type (name, is_common) values
   ('Yard', true);
 
 -- ---------------------------------------------------------------------------
--- 2 projects, one engineer on each
+-- Existing projects with cover photos.
 -- ---------------------------------------------------------------------------
 insert into public.project (
-  id, company_id, name, type, address, start_date, deadline, budget, material_budget
+  id, company_id, name, type, address, start_date, deadline, budget, material_budget, image_path
 ) values
   ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
    'Liman 4 Residential Building', 'residential_building',
-   'Bulevar despota Stefana 12, Novi Sad', '2026-03-01', '2027-04-30', 120000000, 45000000),
+   'Bulevar despota Stefana 12, Novi Sad', '2026-03-01', '2027-04-30', 120000000, 45000000,
+   '40000000-0000-0000-0000-000000000001/cover.jpg'),
   ('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001',
    'Zlatibor Family House', 'house',
-   'Zlatibor, Čajetina', '2026-06-15', '2027-06-30', 18000000, 7000000);
+   'Zlatibor, Čajetina', '2026-06-15', '2027-06-30', 18000000, 7000000,
+   '40000000-0000-0000-0000-000000000002/cover.jpg');
 
 insert into public.project_member (project_id, profile_id, is_lead) values
   ('40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', true),
