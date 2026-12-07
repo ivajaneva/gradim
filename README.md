@@ -86,6 +86,8 @@ Ob vsakem push in pull requestu v vejo `main` ali `dev` GitHub Actions samodejno
 5. [Arhitektura in tehnologije](dokumentacija/05-arhitektura-in-tehnologije.md)
 6. [Načrt razvoja](dokumentacija/06-nacrt-razvoja.md)
 
+[Navodila za sodelovanje](CONTRIBUTING.md) opisujejo Git potek dela, pravila za PR in izdaje.
+
 ## Mockupi
 
 Najpomembnejši zasloni, razvrščeni po zavihkih spodnje navigacije (podrobno: [Mockupi in navigacija](dokumentacija/03-mockupi-in-navigacija.md)).

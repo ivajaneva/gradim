@@ -13,7 +13,9 @@ Naloge si člani ekipe razdelijo sproti prek GitHub Issues.
 
 ## Način dela
 
-- Vsaka naloga je **GitHub Issue** (odgovorni, prioriteta, mejnik); tabla v GitHub Projects: *Todo → In progress → Review → Done*.
-- Vsaka naloga na svoji veji (`feature/9-prijava-napake`), v `main` samo prek **pull requesta** z zelenim CI in pregledom drugega člana.
-- Naloga je končana, ko deluje na napravi, CI je zelen in je pregledana.
+- Vsaka naloga je **GitHub Issue** z odgovorno osebo, prioriteto in mejnikom. Statusi na tabli GitHub Projects so **Todo → In Progress → PR → Done**.
+- Funkcionalnosti in običajne popravke razvijamo na vejah `feature/…` in `fix/…` iz aktualnega `dev`. Spremembe združujemo v `dev` prek PR-ja s **Squash merge**. Veja `main` je namenjena stabilnim izdajam. Nujni popravki se začnejo na veji `hotfix/…` iz `main`.
+- Naloga je končana, ko je sprememba preizkušena na napravi, kadar je to relevantno, pregledana in ima uspešen CI.
 - Tedenski kratek sestanek ekipe.
+
+Podrobna navodila za veje, pregled sprememb, zaščito vej in izdaje so v [CONTRIBUTING.md](../CONTRIBUTING.md).
