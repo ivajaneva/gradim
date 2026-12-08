@@ -135,8 +135,8 @@ Datoteka `env/local.json` ostane lokalna.
 flutter run --dart-define-from-file=env/local.json
 ```
 
-Aplikacija bo ti vrednosti brala, ko bo v okviru opravila #5 dodan odjemalec
-Supabase.
+V VS Code lahko aplikacijo zaženeš tudi s tipko F5, ker je ukaz nastavljen
+v `.vscode/launch.json`.
 
 ## Povezava s telefonom
 
