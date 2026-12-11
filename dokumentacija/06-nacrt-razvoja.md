@@ -13,7 +13,12 @@ Naloge si člani ekipe razdelijo sproti prek GitHub Issues.
 
 ## Način dela
 
-- Vsaka naloga je **GitHub Issue** (odgovorni, prioriteta, mejnik); tabla v GitHub Projects: *Todo → In progress → Review → Done*.
-- Vsaka naloga na svoji veji (`feature/9-prijava-napake`), v `main` samo prek **pull requesta** z zelenim CI in pregledom drugega člana.
-- Naloga je končana, ko deluje na napravi, CI je zelen in je pregledana.
+- Vsaka naloga je **GitHub Issue** z odgovorno osebo, prioriteto in mejnikom. Statusi na tabli GitHub Projects so **Todo → In Progress → PR → Done**.
+- Funkcionalnosti in običajne popravke razvijamo na vejah `feature/…` in `fix/…` iz aktualnega `dev`. Spremembe združujemo v `dev` prek PR-ja s **Squash merge**. Veja `main` je namenjena stabilnim izdajam. Nujni popravki se začnejo na veji `hotfix/…` iz `main`.
+- Vejo naloge posodobimo z združitvijo iz ciljne veje prek GitHubove možnosti **Update branch** z merge commitom ali z enakovrednim lokalnim postopkom. Pri rednem posodabljanju vej ne uporabljamo rebasea ali prisilnega pusha. Pred združitvijo PR-ja sta obvezna posodobljena veja in uspešen CI.
+- Na `main` in `dev` je samodejna razveljavitev odobritev izklopljena. Posodobitev veje, enostavna razrešitev konflikta in manjši nefunkcionalni popravki lahko sledijo odobritvi brez novega pregleda. Nove funkcionalnosti, kritične spremembe in razrešitve konfliktov, ki vplivajo na logiko aplikacije, zahtevajo ponoven pregled in odobritev.
+- Po izdaji po potrebi odpremo PR iz `main` v `dev`. Po nujnem popravku ta PR odpremo za prenos popravka v razvojno vejo. V obeh primerih uporabimo **Squash merge**.
+- Naloga je končana, ko je sprememba preizkušena na napravi, kadar je to relevantno, pregledana in ima uspešen CI.
 - Tedenski kratek sestanek ekipe.
+
+Podrobna navodila za veje, pregled sprememb, zaščito vej in izdaje so v [CONTRIBUTING.md](../CONTRIBUTING.md).
