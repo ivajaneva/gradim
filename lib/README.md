@@ -32,7 +32,7 @@ Postopek:
 2. Repozitorij ali nova metoda v obstoječem.
 3. ViewModel – kopiraj `room_types_view_model.dart`.
 4. Zaslon – kopiraj `room_types_screen.dart` (stanja nalaganje / podatki / napaka + Retry ostanejo).
-5. Pot v `app/router.dart`: konstanta v `AppRoutes` + `GoRoute`.
+5. Pot v `app/router.dart`: konstanta v `AppRoutes` + `GoRoute` (pod `/projects`, glej [Seja in prijava](#seja-in-prijava)).
 6. Test – kopiraj `room_types_screen_test.dart`.
 7. `flutter analyze` in `flutter test`.
 
@@ -77,9 +77,31 @@ Pravila:
 - metode ViewModela kličemo prek `ref.read(<ime>ViewModelProvider.notifier)`;
 - v testih repozitorij zamenjamo z lažnim: `<ime>RepositoryProvider.overrideWithValue(...)`.
 
+## Seja in prijava
+
+| Kaj | Kje |
+|---|---|
+| Prijava, odjava, profil prijavljenega uporabnika | `repositories/auth_repository.dart` (`AuthRepository`) |
+| Id prijavljenega uporabnika in njegov `Profile` (ime, vloga, podjetje) | `app/session.dart`: `currentUserIdProvider`, `currentProfileProvider` |
+| Preusmeritve | `app/router.dart`: `routerProvider` |
+
+Pravila:
+
+- **Vsak provider repozitorija s podatki uporabnika gleda `currentUserIdProvider`**
+  (glej `roomTypeRepositoryProvider`). Ob odjavi ali menjavi uporabnika se
+  repozitorij in vsi ViewModeli, ki ga uporabljajo, ustvarijo znova, zato ne
+  ostanejo podatki prejšnjega uporabnika.
+- Neprijavljen → `/login`. Prijavljen → `/projects`, ko se profil naloži.
+  Preusmeritev zamenja celoten sklad zaslonov, zato gumb Nazaj po odjavi ne
+  prikaže nobenih podatkov.
+- Nove zaslone dodajaj pod `/projects` (ali drugo pot za prijavljene), ne poleg `/login`.
+- Račun brez vrstice v `profile` se odjavi s sporočilom (`GradimApp`).
+- Preverjanje vloge v UI: `profile.isDirector` iz `currentProfileProvider`.
+  Ista pravila v bazi uveljavlja RLS.
+
 ## Napake
 
-Vsaka metoda repozitorija vrne `Result`: `Success(podatki)` ali `Failed(Failure)`. Klic v bazo zavijemo v `guard(...)`, ki ujame vsako izjemo in jo pretvori v `Failure` (`noConnection`, `notAuthenticated`, `noPermission`, `notFound`, `conflict`, `unknown`). Zaslon za vsak `Failure` prikaže sporočilo in gumb Retry – aplikacija se ne sesuje.
+Vsaka metoda repozitorija vrne `Result`: `Success(podatki)` ali `Failed(Failure)`. Klic v bazo zavijemo v `guard(...)`, ki ujame vsako izjemo in jo pretvori v `Failure` (`noConnection`, `notAuthenticated`, `invalidCredentials`, `noPermission`, `notFound`, `conflict`, `unknown`). Zaslon za vsak `Failure` prikaže sporočilo in gumb Retry – aplikacija se ne sesuje.
 
 ## Zagon
 
