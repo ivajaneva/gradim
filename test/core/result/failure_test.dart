@@ -5,7 +5,11 @@ import 'package:gradim/core/result/failure.dart';
 import 'package:gradim/core/result/result.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthException, PostgrestException;
+    show
+        AuthApiException,
+        AuthException,
+        AuthRetryableFetchException,
+        PostgrestException;
 
 PostgrestException _dbError(String code) =>
     PostgrestException(message: 'database error', code: code);
@@ -17,7 +21,28 @@ void main() {
       expect(failureFromError(TimeoutException('slow')), Failure.noConnection);
     });
 
+    test('auth network errors are noConnection', () {
+      expect(
+        failureFromError(AuthRetryableFetchException(message: 'offline')),
+        Failure.noConnection,
+      );
+    });
+
+    test('wrong email or password is invalidCredentials', () {
+      expect(
+        failureFromError(
+          const AuthApiException('Invalid login credentials',
+              statusCode: '400', code: 'invalid_credentials'),
+        ),
+        Failure.invalidCredentials,
+      );
+    });
+
     test('auth errors are notAuthenticated', () {
+      expect(
+        failureFromError(const AuthApiException('expired', code: 'session_expired')),
+        Failure.notAuthenticated,
+      );
       expect(failureFromError(AuthException('expired')), Failure.notAuthenticated);
       expect(failureFromError(_dbError('PGRST301')), Failure.notAuthenticated);
       expect(failureFromError(_dbError('PGRST303')), Failure.notAuthenticated);
