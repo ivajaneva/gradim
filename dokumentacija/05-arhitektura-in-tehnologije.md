@@ -35,3 +35,57 @@ sejo (`download`) ali ustvari časovno omejeno podpisano povezavo
 Podpisano nalaganje in neposredno premikanje ali preimenovanje datotek sta
 onemogočena. Uporabnik s pravico pisanja lahko zamenja vsebino na obstoječi
 poti z `update`.
+
+## Pravice dostopa
+
+Access to the data is enforced in the database with row level security (RLS),
+so the same rules apply to the app, the REST API and Storage.
+
+### Who reads what
+
+| Data | Director | Engineer | Other signed-in users, not signed in |
+| --- | --- | --- | --- |
+| `company`, `profile`, `contractor` | own company | own company | nothing |
+| `project` and linked data: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, view `task_by_apartment` | all projects of the company | only projects where they are a member | nothing |
+| `phase` (default phases), `room_type` | all | all | read-only, also without sign-in |
+| `appointment`, `material`, `material_movement`, `material_request` | nothing yet | nothing yet | nothing |
+
+- A membership in a project of another company grants nothing.
+- An account without a row in `profile` (no role, no company) sees no data.
+- A photo linked to both a task and a defect is visible only if both are.
+- Self-registration is on, but a self-registered account has no `profile` row,
+  so it sees no data until a `profile` row (role and company) is added.
+
+### Writing
+
+Signed-in users have only `select` on the tables. Each feature adds the writes
+it needs in its own migration: a `grant` (when possible for single columns, for
+example `grant update (is_active) on public.project_phase`) and an RLS policy.
+Operations that change several tables at once go through SQL functions.
+
+Write policies for project data use `private.can_access_project(...)`, so a
+director can do everything an engineer can, on every project of the company.
+Rules only for directors (creating a project, approving material requests,
+company statistics) additionally check `private.is_director()`.
+
+### Helper functions
+
+The policies use functions in the `private` schema. They are `security
+definer`, so they read `profile`, `project` and `project_member` regardless of
+the user's own read rules, and only `authenticated` may execute them.
+
+| Function | Returns |
+| --- | --- |
+| `private.current_company_id()` | company of the signed-in user, `null` without a profile |
+| `private.is_director()` | whether the signed-in user is a director |
+| `private.can_access_project(project_id)` | director of the project's company, or a member from the same company |
+
+`private.can_access_photo_object` (Storage) uses the same functions, so photo
+access does not depend on the read rules of the tables. Only a director
+changes a project's cover photo.
+
+### Tests
+
+The rules are covered by pgTAP tests in `supabase/tests/database/` and by the
+photo storage integration tests. Both run in CI (`supabase-tests` job) and
+locally as described in [Local development](razvoj-lokalno.md#database-tests-pgtap).

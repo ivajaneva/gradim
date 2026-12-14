@@ -21,4 +21,4 @@ Podatki so v **Supabase (PostgreSQL)**, fotografije v Supabase Storage (v bazi j
 - **Zaloga materiala** se ne shranjuje, ampak izračuna iz premikov (naročilo + dokup − poraba − vračilo).
 - **Pravice (RLS):** inženir vidi samo projekte, kjer je član; direktor vse projekte svojega podjetja in edini odobri zahtevke.
 
-> **Implementation:** `supabase/migrations/` uses English table and column names. The mapping, status values and temporary access rights are in [Local development](razvoj-lokalno.md#database).
+> **Implementation:** `supabase/migrations/` uses English table and column names. The mapping and status values are in [Local development](razvoj-lokalno.md#database), the access rules in [Pravice dostopa](05-arhitektura-in-tehnologije.md#pravice-dostopa).
