@@ -96,6 +96,14 @@ A self-registered account has no row in `profile`, so it has no role or
 company and sees no data. To give it access, add its `profile` row. For a
 permanent test account, extend `supabase/seed.sql`.
 
+### Sign-in in the app
+
+Sign in with one of the accounts above. The app has no sign-up screen. The
+session is kept on the device, so the user stays signed in after a restart;
+**Sign out** is in the menu (⋮) on the Projects screen. An account without a
+`profile` row is signed out right away with the message *This account is not
+set up. Contact your director.*
+
 ## Integracijski testi shrambe fotografij
 
 Poleg [osnovnih predpogojev](#predpogoji) potrebuješ Dart SDK 3.13.5 ali

@@ -36,6 +36,21 @@ Podpisano nalaganje in neposredno premikanje ali preimenovanje datotek sta
 onemogočena. Uporabnik s pravico pisanja lahko zamenja vsebino na obstoječi
 poti z `update`.
 
+## Sign-in
+
+Users sign in with email and password (Supabase Auth). There is no sign-up in
+the app: accounts and their `profile` rows (role and company) are created in
+Supabase.
+
+- The session is stored on the device, so the user stays signed in after a restart.
+- After sign-in the app loads the user's `profile`. An account without one is
+  signed out with a message, because RLS gives it no data.
+- The router sends a user who is not signed in to the sign-in screen. A
+  sign-out replaces the navigation stack and rebuilds every repository, so no
+  data of the previous user remains in memory.
+- A wrong password and a missing connection show different messages
+  (`Failure.invalidCredentials`, `Failure.noConnection`).
+
 ## Pravice dostopa
 
 Access to the data is enforced in the database with row level security (RLS),
