@@ -38,54 +38,56 @@ poti z `update`.
 
 ## Pravice dostopa
 
-Access to the data is enforced in the database with row level security (RLS),
-so the same rules apply to the app, the REST API and Storage.
+Dostop do podatkov uveljavlja podatkovna baza s pravili RLS (row level
+security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
 
-### Who reads what
+### Kdo bere kaj
 
-| Data | Director | Engineer | Other signed-in users, not signed in |
+| Podatki | Direktor | Inženir | Drugi prijavljeni uporabniki, neprijavljeni |
 | --- | --- | --- | --- |
-| `company`, `profile`, `contractor` | own company | own company | nothing |
-| `project` and linked data: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, view `task_by_apartment` | all projects of the company | only projects where they are a member | nothing |
-| `phase` (default phases), `room_type` | all | all | read-only, also without sign-in |
-| `appointment`, `material`, `material_movement`, `material_request` | nothing yet | nothing yet | nothing |
+| `company`, `profile`, `contractor` | svoje podjetje | svoje podjetje | nič |
+| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogled `task_by_apartment` | vsi projekti podjetja | samo projekti, kjer je član | nič |
+| `phase` (privzete faze), `room_type` | vse | vse | samo branje, tudi brez prijave |
+| `appointment`, `material`, `material_movement`, `material_request` | zaenkrat nič | zaenkrat nič | nič |
 
-- A membership in a project of another company grants nothing.
-- An account without a row in `profile` (no role, no company) sees no data.
-- A photo linked to both a task and a defect is visible only if both are.
-- Self-registration is on, but a self-registered account has no `profile` row,
-  so it sees no data until a `profile` row (role and company) is added.
+- Članstvo v projektu drugega podjetja ne da nobenih pravic.
+- Račun brez vrstice v `profile` (brez vloge in podjetja) ne vidi nobenih podatkov.
+- Fotografija, ki je povezana z nalogo in z napako, je vidna samo, če sta vidni obe.
+- Samostojna registracija je omogočena, vendar samostojno registriran račun
+  nima vrstice v `profile`, zato ne vidi nobenih podatkov, dokler mu ne dodamo
+  vrstice v `profile` (vloga in podjetje).
 
-### Writing
+### Pisanje
 
-Signed-in users have only `select` on the tables. Each feature adds the writes
-it needs in its own migration: a `grant` (when possible for single columns, for
-example `grant update (is_active) on public.project_phase`) and an RLS policy.
-Operations that change several tables at once go through SQL functions.
+Prijavljeni uporabniki imajo na tabelah samo pravico `select`. Vsaka
+funkcionalnost doda pisanje, ki ga potrebuje, v svoji migraciji: `grant`
+(kadar je mogoče za posamezne stolpce, na primer
+`grant update (is_active) on public.project_phase`) in pravilo RLS.
+Operacije, ki spremenijo več tabel hkrati, gredo prek funkcij SQL.
 
-Write policies for project data use `private.can_access_project(...)`, so a
-director can do everything an engineer can, on every project of the company.
-Rules only for directors (creating a project, approving material requests,
-company statistics) additionally check `private.is_director()`.
+Pravila za pisanje podatkov projekta uporabljajo `private.can_access_project(...)`,
+zato lahko direktor na vseh projektih podjetja naredi vse, kar lahko inženir.
+Pravila samo za direktorja (ustvarjanje projekta, odobritev zahtevkov za
+material, statistika podjetja) dodatno preverijo `private.is_director()`.
 
-### Helper functions
+### Pomožne funkcije
 
-The policies use functions in the `private` schema. They are `security
-definer`, so they read `profile`, `project` and `project_member` regardless of
-the user's own read rules, and only `authenticated` may execute them.
+Pravila uporabljajo funkcije v shemi `private`. Funkcije so `security
+definer`, zato berejo `profile`, `project` in `project_member` ne glede na
+pravila branja uporabnika. Izvaja jih lahko samo vloga `authenticated`.
 
-| Function | Returns |
+| Funkcija | Vrne |
 | --- | --- |
-| `private.current_company_id()` | company of the signed-in user, `null` without a profile |
-| `private.is_director()` | whether the signed-in user is a director |
-| `private.can_access_project(project_id)` | director of the project's company, or a member from the same company |
+| `private.current_company_id()` | podjetje prijavljenega uporabnika, brez profila `null` |
+| `private.is_director()` | ali je prijavljeni uporabnik direktor |
+| `private.can_access_project(project_id)` | direktor podjetja, ki mu pripada projekt, ali član projekta iz istega podjetja |
 
-`private.can_access_photo_object` (Storage) uses the same functions, so photo
-access does not depend on the read rules of the tables. Only a director
-changes a project's cover photo.
+`private.can_access_photo_object` (shramba) uporablja iste funkcije, zato
+dostop do fotografij ni odvisen od pravil branja tabel. Naslovno fotografijo
+projekta spreminja samo direktor.
 
-### Tests
+### Testi
 
-The rules are covered by pgTAP tests in `supabase/tests/database/` and by the
-photo storage integration tests. Both run in CI (`supabase-tests` job) and
-locally as described in [Local development](razvoj-lokalno.md#database-tests-pgtap).
+Pravila pokrivajo testi pgTAP v `supabase/tests/database/` in integracijski
+testi shrambe fotografij. Oboji tečejo v CI (job `supabase-tests`) in lokalno,
+kot je opisano v [Lokalni razvoj](razvoj-lokalno.md#testi-podatkovne-baze-pgtap).
