@@ -1,6 +1,8 @@
 -- Who reads which rows (#19).
 -- Tasks and contractors are checked by project and company, not by exact rows,
--- so the checks do not depend on the seed data (#20).
+-- so the checks do not depend on the seed data (#20). The same goes for defects.
+-- Photos are checked on the test's own three photos only, because e...33 is
+-- linked to two projects and the joins would hide the second one.
 -- Seed: company 1..01; director 2..01, engineer1 2..02 (Liman 4 = 4..01),
 -- engineer2 2..03 (Zlatibor = 4..02). Fixtures below are rolled back.
 begin;
@@ -108,13 +110,18 @@ select is(array(select distinct pp.project_id from public.task_apartment as ta
         join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
   '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: task_apartment');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000011,e0000000-0000-0000-0000-000000000012}'::uuid[],
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: defect');
-select is(array(select defect_id from public.defect_event order by 1),
-  '{e0000000-0000-0000-0000-000000000011,e0000000-0000-0000-0000-000000000012}'::uuid[],
+select is(array(select distinct pp.project_id from public.defect_event as de
+        join public.defect as d on d.id = de.defect_id
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: defect_event');
-select is(array(select id from public.photo order by 1),
+select is(array(select id from public.photo where id::text like 'e0000000-%' order by 1),
   '{e0000000-0000-0000-0000-000000000031,e0000000-0000-0000-0000-000000000032,e0000000-0000-0000-0000-000000000033}'::uuid[],
   'director: photo');
 select is(array(select id from public.company order by 1),
@@ -151,11 +158,16 @@ select is(array(select distinct pp.project_id from public.task_apartment as ta
         join public.task as t on t.id = ta.task_id
         join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
   '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: task_apartment');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000011}'::uuid[], 'engineer1: defect');
-select is(array(select defect_id from public.defect_event order by 1),
-  '{e0000000-0000-0000-0000-000000000011}'::uuid[], 'engineer1: defect_event');
-select is(array(select id from public.photo order by 1),
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: defect');
+select is(array(select distinct pp.project_id from public.defect_event as de
+        join public.defect as d on d.id = de.defect_id
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: defect_event');
+select is(array(select id from public.photo where id::text like 'e0000000-%' order by 1),
   '{e0000000-0000-0000-0000-000000000031}'::uuid[],
   'engineer1: photo (not the one linked to a Zlatibor defect)');
 select is(array(select id from public.company order by 1),
@@ -186,11 +198,16 @@ select is(array(select distinct pp.project_id from public.task_apartment as ta
         join public.task as t on t.id = ta.task_id
         join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
   '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: task_apartment');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000012}'::uuid[], 'engineer2: defect');
-select is(array(select defect_id from public.defect_event order by 1),
-  '{e0000000-0000-0000-0000-000000000012}'::uuid[], 'engineer2: defect_event');
-select is(array(select id from public.photo order by 1),
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: defect');
+select is(array(select distinct pp.project_id from public.defect_event as de
+        join public.defect as d on d.id = de.defect_id
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: defect_event');
+select is(array(select id from public.photo where id::text like 'e0000000-%' order by 1),
   '{e0000000-0000-0000-0000-000000000032}'::uuid[],
   'engineer2: photo (not the one linked to a Liman 4 task)');
 select is(array(select id from public.company order by 1),
@@ -212,8 +229,10 @@ select is((select count(*) from public.project_member), 0::bigint,
 select is(array(select distinct pp.project_id from public.task as t
         join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
   '{f0000000-0000-0000-0000-000000000004}'::uuid[], 'other director: task');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000013}'::uuid[], 'other director: defect');
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{f0000000-0000-0000-0000-000000000004}'::uuid[], 'other director: defect');
 select is(array(select id from public.company order by 1),
   '{f0000000-0000-0000-0000-000000000001}'::uuid[], 'other director: company');
 select is((select count(*) from public.profile), 1::bigint, 'other director: profile');

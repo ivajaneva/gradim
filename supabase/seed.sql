@@ -312,3 +312,73 @@ where t.scope = 'apartments'
   and a.label::integer between t.apartment_from and t.apartment_to;
 
 drop table seed_task;
+
+-- ---------------------------------------------------------------------------
+-- Defects (#20, for #24 and #25)
+-- Fixed ids 80000000-...-000000000001 to ...008. All four statuses and all four
+-- severities. created is in days before the reset.
+-- ---------------------------------------------------------------------------
+insert into public.defect (
+  id, task_id, apartment_id, room_type_id, contractor_id, reported_by,
+  code, severity, status, note, created_at
+)
+select
+  ('80000000-0000-0000-0000-' || lpad(d.n::text, 12, '0'))::uuid,
+  ('70000000-0000-0000-0000-' || lpad(d.task_no::text, 12, '0'))::uuid,
+  a.id, rt.id,
+  ('60000000-0000-0000-0000-' || lpad(d.contractor_no::text, 12, '0'))::uuid,
+  d.reported_by::uuid, d.code, d.severity, d.status, d.note,
+  now() - d.created_days_ago * interval '1 day'
+from (values
+  (1, 131, '40000000-0000-0000-0000-000000000001', '14', 'Living room', 17, '20000000-0000-0000-0000-000000000002', 'GR-001', 'low', 'resolved', 'Paint is peeling next to the window.', 22),
+  (2, 133, '40000000-0000-0000-0000-000000000001', '5', 'Bathroom', 1, '20000000-0000-0000-0000-000000000002', 'GR-002', 'medium', 'in_repair', 'Cracked floor tile next to the door frame.', 8),
+  (3, 121, '40000000-0000-0000-0000-000000000001', '9', 'Hallway', 4, '20000000-0000-0000-0000-000000000002', 'GR-003', 'medium', 'reported', 'Crack in the plaster next to the door frame.', 6),
+  (4, 119, '40000000-0000-0000-0000-000000000001', '18', null, 2, '20000000-0000-0000-0000-000000000002', 'GR-004', 'high', 'open', 'Socket box is in the wrong place, too close to the floor.', 2),
+  (5, 124, '40000000-0000-0000-0000-000000000001', null, 'Facade', 14, '20000000-0000-0000-0000-000000000002', 'GR-005', 'high', 'in_repair', 'Damaged facade insulation below a 3rd floor window.', 12),
+  (6, 116, '40000000-0000-0000-0000-000000000001', '21', 'Bathroom', 3, '20000000-0000-0000-0000-000000000002', 'GR-006', 'critical', 'resolved', 'Leaking pipe joint behind the bathroom wall.', 120),
+  (7, 133, '40000000-0000-0000-0000-000000000001', '12', 'Bathroom', 1, '20000000-0000-0000-0000-000000000002', 'GR-007', 'high', 'open', 'Grout is missing between floor tiles.', 1),
+  (8, 204, '40000000-0000-0000-0000-000000000002', null, null, 5, '20000000-0000-0000-0000-000000000003', 'GR-008', 'low', 'resolved', 'Uneven concrete surface on the foundation.', 55)
+) as d (n, task_no, project_id, apartment, room, contractor_no, reported_by, code, severity, status, note, created_days_ago)
+left join lateral (
+  select apartment.id
+  from public.apartment
+  join public.floor on floor.id = apartment.floor_id
+  where floor.project_id = d.project_id::uuid and apartment.label = d.apartment
+) as a on true
+left join public.room_type as rt on rt.name = d.room;
+
+-- History: every status a defect went through, one step every two days.
+insert into public.defect_event (defect_id, new_status, entry, created_at)
+select defect.id, step.status, step.entry,
+  defect.created_at + (step.n - 1) * interval '2 days'
+from public.defect
+join (values
+  (1, 'open', 'Defect reported on site.'),
+  (2, 'reported', 'Contractor notified.'),
+  (3, 'in_repair', 'Repair started.'),
+  (4, 'resolved', 'Repair checked and accepted.')
+) as step (n, status, entry)
+  on step.n <= case defect.status
+    when 'open' then 1 when 'reported' then 2 when 'in_repair' then 3 else 4 end
+where defect.id::text like '80000000-%';
+
+-- ---------------------------------------------------------------------------
+-- Photos (#20, for #24 and #25)
+-- The files are in seed_images/photos/ under the same paths and are uploaded
+-- to Storage on db reset. Fixed ids 90000000-...-000000000001 to ...006.
+-- ---------------------------------------------------------------------------
+insert into public.photo (id, task_id, defect_id, author_id, storage_path, created_at) values
+  -- Tasks: tiling in progress, then finished work
+  ('90000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000135', null, '20000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000001/tasks/90000000-0000-0000-0000-000000000001.jpg', now() - interval '2 days'),
+  ('90000000-0000-0000-0000-000000000002', '70000000-0000-0000-0000-000000000129', null, '20000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000001/tasks/90000000-0000-0000-0000-000000000002.jpg', now() - interval '32 days'),
+  ('90000000-0000-0000-0000-000000000003', '70000000-0000-0000-0000-000000000119', null, '20000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000001/tasks/90000000-0000-0000-0000-000000000003.jpg', now() - interval '130 days'),
+  ('90000000-0000-0000-0000-000000000004', '70000000-0000-0000-0000-000000000133', null, '20000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000001/tasks/90000000-0000-0000-0000-000000000004.jpg', now() - interval '10 days'),
+  -- Defects
+  ('90000000-0000-0000-0000-000000000005', null, '80000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000001/defects/90000000-0000-0000-0000-000000000005.jpg', now() - interval '22 days'),
+  ('90000000-0000-0000-0000-000000000006', null, '80000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000001/defects/90000000-0000-0000-0000-000000000006.jpg', now() - interval '8 days');
