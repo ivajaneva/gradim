@@ -36,19 +36,20 @@ Podpisano nalaganje in neposredno premikanje ali preimenovanje datotek sta
 onemogočena. Uporabnik s pravico pisanja lahko zamenja vsebino na obstoječi
 poti z `update`.
 
-## Sign-in
+## Prijava
 
-Users sign in with email and password (Supabase Auth). There is no sign-up in
-the app: accounts and their `profile` rows (role and company) are created in
-Supabase.
+Uporabniki se prijavijo z e-pošto in geslom (Supabase Auth). Registracije v
+aplikaciji ni: račune in njihove vrstice v `profile` (vloga in podjetje)
+ustvarimo v Supabase.
 
-- The session is stored on the device, so the user stays signed in after a restart.
-- After sign-in the app loads the user's `profile`. An account without one is
-  signed out with a message, because RLS gives it no data.
-- The router sends a user who is not signed in to the sign-in screen. A
-  sign-out replaces the navigation stack and rebuilds every repository, so no
-  data of the previous user remains in memory.
-- A wrong password and a missing connection show different messages
+- Seja je shranjena na napravi, zato uporabnik ostane prijavljen tudi po
+  ponovnem zagonu aplikacije.
+- Po prijavi aplikacija naloži uporabnikov `profile`. Račun brez profila se
+  odjavi s sporočilom, ker mu pravila RLS ne dajo nobenih podatkov.
+- Usmerjevalnik neprijavljenega uporabnika preusmeri na zaslon za prijavo.
+  Odjava zamenja celoten sklad zaslonov in znova ustvari vse repozitorije,
+  zato v pomnilniku ne ostanejo podatki prejšnjega uporabnika.
+- Napačno geslo in manjkajoča povezava prikažeta različni sporočili
   (`Failure.invalidCredentials`, `Failure.noConnection`).
 
 ## Pravice dostopa
