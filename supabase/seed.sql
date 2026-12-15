@@ -151,9 +151,13 @@ insert into public.apartment (floor_id, label) values
 -- ---------------------------------------------------------------------------
 -- Contractors
 -- ---------------------------------------------------------------------------
-insert into public.contractor (name, trade, phone) values
+-- The seed runs without a signed-in user, so company_id is set explicitly.
+insert into public.contractor (company_id, name, trade, phone)
+select '10000000-0000-0000-0000-000000000001', name, trade, phone
+from (values
   ('Jovan Petrović', 'Tiling', '+381 60 000 0101'),
   ('Volt Ltd', 'Electrical', '+381 60 000 0102'),
   ('Termo Instal', 'Plumbing and heating', '+381 60 000 0103'),
   ('Plaster Team Ž.', 'Plastering and screed', '+381 60 000 0104'),
-  ('Kovač Carpentry', 'Carpentry', '+381 60 000 0105');
+  ('Kovač Carpentry', 'Carpentry', '+381 60 000 0105')
+) as c (name, trade, phone);

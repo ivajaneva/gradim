@@ -92,10 +92,9 @@ Vsi računi uporabljajo geslo **`Gradim123!`**.
 | `engineer2@gradim.test` | Nikola Perić | engineer | Zlatibor Family House |
 
 Samostojna registracija je omogočena (`auth.enable_signup` v
-`supabase/config.jsonc`). Samostojno registriran račun nima zapisa v tabeli
-`profile`, zato nima vloge ali podjetja. Po spodaj opisanih začasnih pravilih
-dostopa lahko vseeno bere vse vrstice. Za trajni testni račun dopolni
-`supabase/seed.sql`.
+`supabase/config.jsonc`). Samostojno registriran račun nima vrstice v
+`profile`, zato nima vloge ali podjetja in ne vidi nobenih podatkov. Za dostop
+mu dodaj vrstico v `profile`. Za trajni testni račun dopolni `supabase/seed.sql`.
 
 ## Integracijski testi shrambe fotografij
 
@@ -122,6 +121,28 @@ try {
 Pričakovani rezultat je **`+47: All tests passed!`**. Ključ `service_role` se
 uporablja samo za pripravo in čiščenje testnih podatkov. Pravice dostopa se
 preverjajo s prijavami testnih uporabnikov in z neprijavljenim dostopom.
+
+## Testi podatkovne baze (pgTAP)
+
+Pravice dostopa preverjajo testi [pgTAP](https://pgtap.org/) v
+`supabase/tests/database/`. Ko lokalni Supabase teče in so začetni podatki
+naloženi (`db reset`), zaženi:
+
+```bash
+npx supabase@3.5.0 test db
+```
+
+Vsaka testna datoteka teče v transakciji, ki se na koncu razveljavi, zato
+lokalni podatki ostanejo nespremenjeni. Test se prijavi kot uporabnik tako, da
+nastavi vlogo in podatke JWT:
+
+```sql
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "20000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+```
+
+Job `supabase-tests` v CI ob vsakem pushu in pull requestu zažene lokalni
+Supabase ter teste pgTAP in integracijske teste shrambe fotografij.
 
 ## Nastavitve aplikacije
 
@@ -180,13 +201,8 @@ v isto omrežje Wi-Fi.
 - Testni podatki so v `supabase/seed.sql`.
 - Vsaka migracija z novo tabelo mora izrecno dodeliti dostop z `grant`, omogočiti RLS in dodati pravila dostopa.
 
-### Začasne pravice dostopa
-
-Za zdaj lahko vsak prijavljeni uporabnik **bere vse vrstice**. Zapisovanje
-iz aplikacije je onemogočeno, neprijavljeni uporabniki pa nimajo dostopa.
-Inženir zato trenutno vidi vse projekte. Pravila `temp_read_authenticated`
-se v okviru opravil za posamezne funkcionalnosti nadomeščajo s pravili glede
-na vlogo uporabnika.
+Pravice dostopa (kdo bere kaj, kako se doda pisanje) so opisane v razdelku
+[Pravice dostopa](05-arhitektura-in-tehnologije.md#pravice-dostopa).
 
 ### Primerjava imen s podatkovnim modelom
 

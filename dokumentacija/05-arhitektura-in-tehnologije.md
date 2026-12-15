@@ -35,3 +35,59 @@ sejo (`download`) ali ustvari časovno omejeno podpisano povezavo
 Podpisano nalaganje in neposredno premikanje ali preimenovanje datotek sta
 onemogočena. Uporabnik s pravico pisanja lahko zamenja vsebino na obstoječi
 poti z `update`.
+
+## Pravice dostopa
+
+Dostop do podatkov uveljavlja podatkovna baza s pravili RLS (row level
+security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
+
+### Kdo bere kaj
+
+| Podatki | Direktor | Inženir | Drugi prijavljeni uporabniki, neprijavljeni |
+| --- | --- | --- | --- |
+| `company`, `profile`, `contractor` | svoje podjetje | svoje podjetje | nič |
+| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogled `task_by_apartment` | vsi projekti podjetja | samo projekti, kjer je član | nič |
+| `phase` (privzete faze), `room_type` | vse | vse | samo branje, tudi brez prijave |
+| `appointment`, `material`, `material_movement`, `material_request` | zaenkrat nič | zaenkrat nič | nič |
+
+- Članstvo v projektu drugega podjetja ne da nobenih pravic.
+- Račun brez vrstice v `profile` (brez vloge in podjetja) ne vidi nobenih podatkov.
+- Fotografija, ki je povezana z nalogo in z napako, je vidna samo, če sta vidni obe.
+- Samostojna registracija je omogočena, vendar samostojno registriran račun
+  nima vrstice v `profile`, zato ne vidi nobenih podatkov, dokler mu ne dodamo
+  vrstice v `profile` (vloga in podjetje).
+
+### Pisanje
+
+Prijavljeni uporabniki imajo na tabelah samo pravico `select`. Vsaka
+funkcionalnost doda pisanje, ki ga potrebuje, v svoji migraciji: `grant`
+(kadar je mogoče za posamezne stolpce, na primer
+`grant update (is_active) on public.project_phase`) in pravilo RLS.
+Operacije, ki spremenijo več tabel hkrati, gredo prek funkcij SQL.
+
+Pravila za pisanje podatkov projekta uporabljajo `private.can_access_project(...)`,
+zato lahko direktor na vseh projektih podjetja naredi vse, kar lahko inženir.
+Pravila samo za direktorja (ustvarjanje projekta, odobritev zahtevkov za
+material, statistika podjetja) dodatno preverijo `private.is_director()`.
+
+### Pomožne funkcije
+
+Pravila uporabljajo funkcije v shemi `private`. Funkcije so `security
+definer`, zato berejo `profile`, `project` in `project_member` ne glede na
+pravila branja uporabnika. Izvaja jih lahko samo vloga `authenticated`.
+
+| Funkcija | Vrne |
+| --- | --- |
+| `private.current_company_id()` | podjetje prijavljenega uporabnika, brez profila `null` |
+| `private.is_director()` | ali je prijavljeni uporabnik direktor |
+| `private.can_access_project(project_id)` | direktor podjetja, ki mu pripada projekt, ali član projekta iz istega podjetja |
+
+`private.can_access_photo_object` (shramba) uporablja iste funkcije, zato
+dostop do fotografij ni odvisen od pravil branja tabel. Naslovno fotografijo
+projekta spreminja samo direktor.
+
+### Testi
+
+Pravila pokrivajo testi pgTAP v `supabase/tests/database/` in integracijski
+testi shrambe fotografij. Oboji tečejo v CI (job `supabase-tests`) in lokalno,
+kot je opisano v [Lokalni razvoj](razvoj-lokalno.md#testi-podatkovne-baze-pgtap).

@@ -45,3 +45,42 @@ jobs:
           name: gradim-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 30
+
+  supabase-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Applies the migrations, seed.sql and the seed photos.
+      - name: Start local Supabase
+        run: npx --yes supabase@3.5.0 start -x studio,postgres-meta,imgproxy
+
+      - name: Run database tests (pgTAP)
+        run: npx --yes supabase@3.5.0 test db
+
+      - name: Setup Flutter (for Dart)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - name: Run photo storage integration tests
+        working-directory: supabase/tests/integration/dart
+        run: |
+          status=$(npx --yes supabase@3.5.0 status -o json)
+          export SUPABASE_ANON_KEY=$(echo "$status" | jq -r .ANON_KEY)
+          export SUPABASE_SERVICE_ROLE_KEY=$(echo "$status" | jq -r .SERVICE_ROLE_KEY)
+          dart pub get
+          dart test --reporter expanded
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@3.5.0 stop --no-backup
