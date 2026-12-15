@@ -96,6 +96,14 @@ Samostojna registracija je omogočena (`auth.enable_signup` v
 `profile`, zato nima vloge ali podjetja in ne vidi nobenih podatkov. Za dostop
 mu dodaj vrstico v `profile`. Za trajni testni račun dopolni `supabase/seed.sql`.
 
+### Prijava v aplikaciji
+
+Prijavi se z enim od zgornjih računov. Zaslona za registracijo v aplikaciji
+ni. Seja je shranjena na napravi, zato uporabnik ostane prijavljen tudi po
+ponovnem zagonu. **Sign out** je v meniju (⋮) na zaslonu Projects. Račun brez
+vrstice v `profile` se takoj odjavi s sporočilom *This account is not set up.
+Contact your director.*
+
 ## Integracijski testi shrambe fotografij
 
 Poleg [osnovnih predpogojev](#predpogoji) potrebuješ Dart SDK 3.13.5 ali

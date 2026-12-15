@@ -1,26 +1,81 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../ui/home/home_screen.dart';
+import '../core/result/failure.dart';
+import '../core/result/result.dart';
+import '../models/profile.dart';
+import '../ui/login/login_screen.dart';
+import '../ui/projects/projects_screen.dart';
 import '../ui/room_types/room_types_screen.dart';
+import 'session.dart';
 
 /// Paths of all screens, so they are written in one place only.
 class AppRoutes {
   const AppRoutes._();
 
-  static const home = '/';
-  static const roomTypes = '/room-types';
+  static const login = '/login';
+  static const projects = '/projects';
+  static const roomTypes = '/projects/room-types';
 }
 
 /// All screens of the app and their paths.
-final router = GoRouter(
-  routes: [
-    GoRoute(
-      path: AppRoutes.home,
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.roomTypes,
-      builder: (context, state) => const RoomTypesScreen(),
-    ),
-  ],
-);
+///
+/// Not signed in: only the sign-in screen. Signed in: the sign-in screen
+/// is left as soon as the profile is loaded. A redirect replaces the whole
+/// navigation stack, so Back after a sign-out shows no data.
+final routerProvider = Provider<GoRouter>((ref) {
+  // Tells the router to run redirect again; the router itself is created
+  // only once, so the navigation state is kept.
+  final refresh = ValueNotifier(0);
+  ref.listen(currentUserIdProvider, (_, _) => refresh.value++);
+  ref.listen(currentProfileProvider, (_, _) => refresh.value++);
+
+  final router = GoRouter(
+    initialLocation: AppRoutes.projects,
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final signedIn = ref.read(currentUserIdProvider).value != null;
+      final atLogin = state.matchedLocation == AppRoutes.login;
+      if (!signedIn) return atLogin ? null : AppRoutes.login;
+      if (atLogin && _profileSettled(ref.read(currentProfileProvider))) {
+        return AppRoutes.projects;
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/', redirect: (_, _) => AppRoutes.projects),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.projects,
+        builder: (context, state) => const ProjectsScreen(),
+        routes: [
+          GoRoute(
+            path: 'room-types',
+            builder: (context, state) => const RoomTypesScreen(),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
+});
+
+/// True when the profile is loaded, or failed for a reason the Projects
+/// screen can retry. An account without a profile stays on the sign-in
+/// screen until it is signed out (see GradimApp).
+bool _profileSettled(AsyncValue<Result<Profile>> profile) {
+  if (profile.isLoading) return false;
+  return switch (profile.value) {
+    Failed(failure: Failure.notFound) => false,
+    _ => true,
+  };
+}

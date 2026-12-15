@@ -36,6 +36,22 @@ Podpisano nalaganje in neposredno premikanje ali preimenovanje datotek sta
 onemogočena. Uporabnik s pravico pisanja lahko zamenja vsebino na obstoječi
 poti z `update`.
 
+## Prijava
+
+Uporabniki se prijavijo z e-pošto in geslom (Supabase Auth). Registracije v
+aplikaciji ni: račune in njihove vrstice v `profile` (vloga in podjetje)
+ustvarimo v Supabase.
+
+- Seja je shranjena na napravi, zato uporabnik ostane prijavljen tudi po
+  ponovnem zagonu aplikacije.
+- Po prijavi aplikacija naloži uporabnikov `profile`. Račun brez profila se
+  odjavi s sporočilom, ker mu pravila RLS ne dajo nobenih podatkov.
+- Usmerjevalnik neprijavljenega uporabnika preusmeri na zaslon za prijavo.
+  Odjava zamenja celoten sklad zaslonov in znova ustvari vse repozitorije,
+  zato v pomnilniku ne ostanejo podatki prejšnjega uporabnika.
+- Napačno geslo in manjkajoča povezava prikažeta različni sporočili
+  (`Failure.invalidCredentials`, `Failure.noConnection`).
+
 ## Pravice dostopa
 
 Dostop do podatkov uveljavlja podatkovna baza s pravili RLS (row level
