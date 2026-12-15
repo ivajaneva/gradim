@@ -45,30 +45,29 @@ Functions, testni poštni strežnik in analitika dnevnikov so v
 `supabase/config.jsonc` izklopljeni. Ko funkcionalnost potrebuje katero od teh
 storitev, jo omogoči v ustreznem razdelku konfiguracije.
 
-### Lokalne naslovne fotografije
+### Lokalne fotografije
 
 Fotografije v `supabase/seed_images/` so demonstracijski podatki, ustvarjeni z
 umetno inteligenco. Pri prvem lokalnem zagonu in pri `db reset` Supabase CLI
-samodejno naloži naslovni fotografiji projektov Liman 4 in Zlatibor.
+samodejno naloži vse fotografije iz mape `photos/`: naslovni fotografiji
+projektov Liman 4 in Zlatibor ter fotografije nalog in napak na Liman 4.
 Nastavitev `objects_path` v `supabase/config.jsonc` kaže na
 `supabase/seed_images/photos/`. Pot datoteke glede na to mapo postane njena
-pot v shrambi. `supabase/seed.sql` isto pot zapiše v `project.image_path`.
+pot v shrambi. `supabase/seed.sql` isto pot zapiše v `project.image_path`
+oziroma v `photo.storage_path`.
 
 ```text
 supabase/seed_images/
-├── photos/
-│   ├── 40000000-0000-0000-0000-000000000001/cover.jpg
-│   └── 40000000-0000-0000-0000-000000000002/cover.jpg
-├── defect_cracked_tile.jpg
-├── defect_peeling_paint.jpg
-├── task_electrical.jpg
-├── task_finished_floor.jpg
-├── task_painting.jpg
-└── task_tiling.jpg
+└── photos/
+    ├── 40000000-0000-0000-0000-000000000001/     (Liman 4)
+    │   ├── cover.jpg
+    │   ├── tasks/      4 fotografije nalog (90000000-…-001 do …-004)
+    │   └── defects/    2 fotografiji napak (90000000-…-005 in …-006)
+    └── 40000000-0000-0000-0000-000000000002/     (Zlatibor)
+        └── cover.jpg
 ```
 
-Samodejni uvoz zajema datoteki v mapi `photos/`. Preostalih šest slik je
-namenjenih prihodnji razširitvi lokalnih začetnih podatkov za naloge in napake.
+Ime datoteke fotografije naloge ali napake je njen `photo.id`.
 
 Če shramba `photos` že obstaja, se lahko med interaktivnim `db reset` prikaže
 vprašanje za potrditev.
@@ -103,6 +102,35 @@ ni. Seja je shranjena na napravi, zato uporabnik ostane prijavljen tudi po
 ponovnem zagonu. **Sign out** je v meniju (⋮) na zaslonu Projects. Račun brez
 vrstice v `profile` se takoj odjavi s sporočilom *This account is not set up.
 Contact your director.*
+
+## Testni podatki
+
+`supabase/seed.sql` pripravi podatke za vse zaslone prototipa. Datumi so
+relativni na dan ponastavitve (`current_date`), zato je stanje projektov enako
+ne glede na to, kdaj izvedeš `db reset`.
+
+| Projekt | Stanje | Podatki |
+|---|---|---|
+| Liman 4 Residential Building | faza 14 (Keramika), zamuja | 46 nalog, 2 zamujeni (kopalnice v stanovanjih 13–24, stopnišče), faza 20 (Zunanja ureditev) je izklopljena, 7 napak, 6 fotografij |
+| Zlatibor Family House | faza 4 (Krovska dela), po planu | 10 nalog, nobena ne zamuja, 1 napaka |
+
+- 20 izvajalcev po seznamu inženirja naročnika. Vsak ima vsaj eno nalogo.
+- Naloge imajo vse tri obsege (stavba, nadstropje, stanovanja), vse tri statuse,
+  dogovorjeno ceno in rok. Faze imajo načrtovane in dejanske datume.
+- Napake imajo vse štiri statuse in stopnje resnosti ter zgodovino sprememb
+  v `defect_event`.
+- Termini in material še nimajo testnih podatkov. Doda jih naloga, ki uvede
+  to funkcionalnost.
+
+Fiksni UUID-ji, ki jih lahko uporabljajo testi in nove naloge:
+
+| Podatki | UUID |
+|---|---|
+| izvajalci | `60000000-…-000000000001` do `…020` |
+| naloge Liman 4 | `70000000-…-000000000101` do `…146` |
+| naloge Zlatibor | `70000000-…-000000000201` do `…210` |
+| napake (GR-001 do GR-008) | `80000000-…-000000000001` do `…008` |
+| fotografije | `90000000-…-000000000001` do `…006` |
 
 ## Integracijski testi shrambe fotografij
 
