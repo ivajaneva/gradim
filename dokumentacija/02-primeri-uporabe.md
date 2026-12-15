@@ -8,7 +8,7 @@ Primeri uporabe so ločeni po akterjih, ker direktor in inženir ne delata istih
 
 | # | Scenarij | Akter | Koraki | Zasloni |
 |---|---|---|---|---|
-| S1 | Nov projekt | direktor | vnese podatke in tip → doda inženirje → vnese nadstropja in stanovanja; projekt dobi 20 privzetih faz | 01 → 02 |
+| S1 | Nov projekt | direktor | vnese podatke in tip → doda inženirje → vnese nadstropja in stanovanja; projekt dobi 22 privzetih faz | 01 → 02 |
 | S2 | Plan del | inženir | izklopi nepotrebne faze → doda nalogo: aktivnost, obseg (stavba / nadstropje / stanovanja), prostor, izvajalec, cena, rok | 03 → 04 → 05 |
 | S3 | Zaključek naloge | inženir | »Označi dokončano« → po želji fotografija → »Delo pravilno?« da: zaključi, ne: prijava napake | 06 → 07 |
 | S4 | **Prijava napake** | inženir | fotografija z označbo → naloga in stanovanje (izvajalec se izpolni sam) → resnost, opis, rok → »Shrani in pošlji na Viber«; ob odpravi »Označi rešeno« (fotografija neobvezna) | 10 → 11 → 13 |
