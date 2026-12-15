@@ -96,13 +96,13 @@ Samostojna registracija je omogočena (`auth.enable_signup` v
 `profile`, zato nima vloge ali podjetja in ne vidi nobenih podatkov. Za dostop
 mu dodaj vrstico v `profile`. Za trajni testni račun dopolni `supabase/seed.sql`.
 
-### Sign-in in the app
+### Prijava v aplikaciji
 
-Sign in with one of the accounts above. The app has no sign-up screen. The
-session is kept on the device, so the user stays signed in after a restart;
-**Sign out** is in the menu (⋮) on the Projects screen. An account without a
-`profile` row is signed out right away with the message *This account is not
-set up. Contact your director.*
+Prijavi se z enim od zgornjih računov. Zaslona za registracijo v aplikaciji
+ni. Seja je shranjena na napravi, zato uporabnik ostane prijavljen tudi po
+ponovnem zagonu. **Sign out** je v meniju (⋮) na zaslonu Projects. Račun brez
+vrstice v `profile` se takoj odjavi s sporočilom *This account is not set up.
+Contact your director.*
 
 ## Integracijski testi shrambe fotografij
 
