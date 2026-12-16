@@ -50,9 +50,9 @@ select throws_ok(
   $$update public.task set status = 'completed'$$,
   '42501', null, 'engineer1: cannot update tasks');
 select throws_ok(
-  $$update public.project_phase set is_active = false
+  $$update public.project_phase set sort_order = sort_order + 1
     where project_id = '40000000-0000-0000-0000-000000000001'$$,
-  '42501', null, 'engineer1: cannot switch phases off yet (#22)');
+  '42501', null, 'engineer1: cannot change the project phase sort order');
 select throws_ok(
   $$delete from public.project_member$$,
   '42501', null, 'engineer1: cannot delete project members');
