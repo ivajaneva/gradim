@@ -1,4 +1,8 @@
 -- Who reads which rows (#19).
+-- Tasks and contractors are checked by project and company, not by exact rows,
+-- so the checks do not depend on the seed data (#20). The same goes for defects.
+-- Photos are checked on the test's own three photos only, because e...33 is
+-- linked to two projects and the joins would hide the second one.
 -- Seed: company 1..01; director 2..01, engineer1 2..02 (Liman 4 = 4..01),
 -- engineer2 2..03 (Zlatibor = 4..02). Fixtures below are rolled back.
 begin;
@@ -21,9 +25,7 @@ insert into public.profile (id, company_id, full_name, role) values
 insert into public.project (id, company_id, name, type) values
   ('f0000000-0000-0000-0000-000000000004', 'f0000000-0000-0000-0000-000000000001',
    'Other project', 'house');
-insert into public.project_phase (id, project_id, phase_id, sort_order) values
-  ('f0000000-0000-0000-0000-000000000005', 'f0000000-0000-0000-0000-000000000004',
-   '30000000-0000-0000-0000-000000000001', 1);
+-- The other project gets its default phases from the trigger (#10).
 insert into public.project_member (project_id, profile_id) values
   ('40000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000002');
 insert into public.contractor (company_id, name) values
@@ -34,15 +36,17 @@ insert into public.task (id, project_phase_id, scope, activity)
 select 'e0000000-0000-0000-0000-000000000001', id, 'building', 'Tiling'
 from public.project_phase
 where project_id = '40000000-0000-0000-0000-000000000001'
-  and phase_id = '30000000-0000-0000-0000-000000000015';
+  and phase_id = '30000000-0000-0000-0000-000000000014';
 insert into public.task (id, project_phase_id, scope, activity)
 select 'e0000000-0000-0000-0000-000000000002', id, 'apartments', 'Tiling'
 from public.project_phase
 where project_id = '40000000-0000-0000-0000-000000000002'
-  and phase_id = '30000000-0000-0000-0000-000000000015';
-insert into public.task (id, project_phase_id, scope, activity) values
-  ('e0000000-0000-0000-0000-000000000003', 'f0000000-0000-0000-0000-000000000005',
-   'building', 'Site preparation');
+  and phase_id = '30000000-0000-0000-0000-000000000014';
+insert into public.task (id, project_phase_id, scope, activity)
+select 'e0000000-0000-0000-0000-000000000003', id, 'building', 'Site survey'
+from public.project_phase
+where project_id = 'f0000000-0000-0000-0000-000000000004'
+  and phase_id = '30000000-0000-0000-0000-000000000001';
 insert into public.task_apartment (task_id, apartment_id)
 select 'e0000000-0000-0000-0000-000000000002', id
 from public.apartment
@@ -97,26 +101,34 @@ select is(array(select distinct project_id from public.floor order by 1),
   '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: floor');
 select is((select count(*) from public.apartment), 26::bigint, 'director: apartment');
-select is(array(select id from public.task order by 1),
-  '{e0000000-0000-0000-0000-000000000001,e0000000-0000-0000-0000-000000000002}'::uuid[],
+select is(array(select distinct pp.project_id from public.task as t
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: task');
-select is(array(select distinct task_id from public.task_apartment order by 1),
-  '{e0000000-0000-0000-0000-000000000002}'::uuid[],
+select is(array(select distinct pp.project_id from public.task_apartment as ta
+        join public.task as t on t.id = ta.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: task_apartment');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000011,e0000000-0000-0000-0000-000000000012}'::uuid[],
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: defect');
-select is(array(select defect_id from public.defect_event order by 1),
-  '{e0000000-0000-0000-0000-000000000011,e0000000-0000-0000-0000-000000000012}'::uuid[],
+select is(array(select distinct pp.project_id from public.defect_event as de
+        join public.defect as d on d.id = de.defect_id
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001,40000000-0000-0000-0000-000000000002}'::uuid[],
   'director: defect_event');
-select is(array(select id from public.photo order by 1),
+select is(array(select id from public.photo where id::text like 'e0000000-%' order by 1),
   '{e0000000-0000-0000-0000-000000000031,e0000000-0000-0000-0000-000000000032,e0000000-0000-0000-0000-000000000033}'::uuid[],
   'director: photo');
 select is(array(select id from public.company order by 1),
   '{10000000-0000-0000-0000-000000000001}'::uuid[], 'director: company');
 select is((select count(*) from public.profile), 3::bigint, 'director: profile');
-select is((select count(*) from public.contractor), 5::bigint, 'director: contractor');
-select is((select count(*) from public.phase), 20::bigint, 'director: default phases');
+select is(array(select distinct company_id from public.contractor order by 1), '{10000000-0000-0000-0000-000000000001}'::uuid[], 'director: contractor');
+select is((select count(*) from public.phase), 22::bigint, 'director: default phases');
 select is((select count(*) from public.room_type), 14::bigint, 'director: room types');
 select is((select count(*) from public.appointment), 0::bigint, 'director: no appointment');
 select is((select count(*) from public.material), 0::bigint, 'director: no material');
@@ -139,22 +151,30 @@ select is(array(select distinct project_id from public.project_phase order by 1)
 select is(array(select distinct project_id from public.floor order by 1),
   '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: floor');
 select is((select count(*) from public.apartment), 24::bigint, 'engineer1: apartment');
-select is(array(select id from public.task order by 1),
-  '{e0000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: task');
-select is(array(select distinct task_id from public.task_apartment order by 1),
-  '{}'::uuid[], 'engineer1: task_apartment');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000011}'::uuid[], 'engineer1: defect');
-select is(array(select defect_id from public.defect_event order by 1),
-  '{e0000000-0000-0000-0000-000000000011}'::uuid[], 'engineer1: defect_event');
-select is(array(select id from public.photo order by 1),
+select is(array(select distinct pp.project_id from public.task as t
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: task');
+select is(array(select distinct pp.project_id from public.task_apartment as ta
+        join public.task as t on t.id = ta.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: task_apartment');
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: defect');
+select is(array(select distinct pp.project_id from public.defect_event as de
+        join public.defect as d on d.id = de.defect_id
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: defect_event');
+select is(array(select id from public.photo where id::text like 'e0000000-%' order by 1),
   '{e0000000-0000-0000-0000-000000000031}'::uuid[],
   'engineer1: photo (not the one linked to a Zlatibor defect)');
 select is(array(select id from public.company order by 1),
   '{10000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: company');
 select is((select count(*) from public.profile), 3::bigint, 'engineer1: profile');
-select is((select count(*) from public.contractor), 5::bigint, 'engineer1: contractor');
-select is((select count(*) from public.phase), 20::bigint, 'engineer1: default phases');
+select is(array(select distinct company_id from public.contractor order by 1), '{10000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: contractor');
+select is((select count(*) from public.phase), 22::bigint, 'engineer1: default phases');
 select is((select count(*) from public.room_type), 14::bigint, 'engineer1: room types');
 
 -- ---------------------------------------------------------------------------
@@ -171,22 +191,30 @@ select is(array(select distinct project_id from public.project_phase order by 1)
 select is(array(select distinct project_id from public.floor order by 1),
   '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: floor');
 select is((select count(*) from public.apartment), 2::bigint, 'engineer2: apartment');
-select is(array(select id from public.task order by 1),
-  '{e0000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: task');
-select is(array(select distinct task_id from public.task_apartment order by 1),
-  '{e0000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: task_apartment');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000012}'::uuid[], 'engineer2: defect');
-select is(array(select defect_id from public.defect_event order by 1),
-  '{e0000000-0000-0000-0000-000000000012}'::uuid[], 'engineer2: defect_event');
-select is(array(select id from public.photo order by 1),
+select is(array(select distinct pp.project_id from public.task as t
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: task');
+select is(array(select distinct pp.project_id from public.task_apartment as ta
+        join public.task as t on t.id = ta.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: task_apartment');
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: defect');
+select is(array(select distinct pp.project_id from public.defect_event as de
+        join public.defect as d on d.id = de.defect_id
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{40000000-0000-0000-0000-000000000002}'::uuid[], 'engineer2: defect_event');
+select is(array(select id from public.photo where id::text like 'e0000000-%' order by 1),
   '{e0000000-0000-0000-0000-000000000032}'::uuid[],
   'engineer2: photo (not the one linked to a Liman 4 task)');
 select is(array(select id from public.company order by 1),
   '{10000000-0000-0000-0000-000000000001}'::uuid[], 'engineer2: company');
 select is((select count(*) from public.profile), 3::bigint, 'engineer2: profile');
-select is((select count(*) from public.contractor), 5::bigint, 'engineer2: contractor');
-select is((select count(*) from public.phase), 20::bigint, 'engineer2: default phases');
+select is(array(select distinct company_id from public.contractor order by 1), '{10000000-0000-0000-0000-000000000001}'::uuid[], 'engineer2: contractor');
+select is((select count(*) from public.phase), 22::bigint, 'engineer2: default phases');
 select is((select count(*) from public.room_type), 14::bigint, 'engineer2: room types');
 
 -- ---------------------------------------------------------------------------
@@ -198,14 +226,17 @@ select is(array(select id from public.project order by 1),
   '{f0000000-0000-0000-0000-000000000004}'::uuid[], 'other director: own project only');
 select is((select count(*) from public.project_member), 0::bigint,
   'other director: not even their own membership in Liman 4');
-select is(array(select id from public.task order by 1),
-  '{e0000000-0000-0000-0000-000000000003}'::uuid[], 'other director: task');
-select is(array(select id from public.defect order by 1),
-  '{e0000000-0000-0000-0000-000000000013}'::uuid[], 'other director: defect');
+select is(array(select distinct pp.project_id from public.task as t
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{f0000000-0000-0000-0000-000000000004}'::uuid[], 'other director: task');
+select is(array(select distinct pp.project_id from public.defect as d
+        join public.task as t on t.id = d.task_id
+        join public.project_phase as pp on pp.id = t.project_phase_id order by 1),
+  '{f0000000-0000-0000-0000-000000000004}'::uuid[], 'other director: defect');
 select is(array(select id from public.company order by 1),
   '{f0000000-0000-0000-0000-000000000001}'::uuid[], 'other director: company');
 select is((select count(*) from public.profile), 1::bigint, 'other director: profile');
-select is((select count(*) from public.contractor), 1::bigint, 'other director: contractor');
+select is(array(select distinct company_id from public.contractor order by 1), '{f0000000-0000-0000-0000-000000000001}'::uuid[], 'other director: contractor');
 
 -- ---------------------------------------------------------------------------
 -- Account without a profile: nothing of any company
