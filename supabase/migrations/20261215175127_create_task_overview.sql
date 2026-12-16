@@ -1,4 +1,5 @@
--- One row per task, including tasks in inactive phases (#22).
+-- Intentional change from the original #22 example: building titles always
+-- start with "Entire building". Keep phase_name separate for grouping.
 create view public.task_overview
 with (security_invoker = true) as
 select
@@ -25,20 +26,20 @@ select
         when 'apartments' then
           case apartments.n
             when 0 then 'Apartments not specified'
-            when 1 then 'Apartment ' || apartments.labels
-            when 2 then 'Apartments ' || apartments.labels
+            when 1 then 'Apartment ' || apartments.labels[1]
+            when 2 then 'Apartments ' || array_to_string(apartments.labels, ', ')
             else apartments.n || ' apartments'
           end
         when 'floor' then f.label
-        when 'building' then
-          case when r.id is null then p.name else 'Entire building' end
+        when 'building' then 'Entire building'
       end,
       case when t.scope <> 'apartments' or apartments.n > 0 then r.name end
     ), ''),
     t.activity
   ) as title,
   (t.due_date is not null and t.due_date < current_date
-    and t.status <> 'completed') as is_overdue
+    and t.status <> 'completed') as is_overdue,
+  apartments.labels as apartment_labels
 from public.task t
 join public.project_phase pp on pp.id = t.project_phase_id
 -- A non-default phase name may be hidden by the phase read policy.
@@ -49,7 +50,9 @@ left join public.contractor c on c.id = t.contractor_id
 -- Aggregate only explicit links, never expand floor or building tasks.
 cross join lateral (
   select count(*) as n,
-    string_agg(a.label, ', ' order by af.sort_order, a.label, a.id) as labels
+    coalesce(array_agg(a.label order by af.sort_order,
+      case when a.label ~ '^[0-9]+$' then a.label::numeric end,
+      a.label, a.id), '{}'::text[]) as labels
   from public.task_apartment ta
   join public.apartment a on a.id = ta.apartment_id
   join public.floor af on af.id = a.floor_id and af.project_id = pp.project_id
