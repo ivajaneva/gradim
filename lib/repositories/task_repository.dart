@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app/session.dart';
 import '../core/result/result.dart';
+import '../models/new_task.dart';
 import '../models/task_summary.dart';
 
 final taskRepositoryProvider = Provider<TaskRepository>((ref) {
@@ -15,6 +16,25 @@ class TaskRepository {
 
   final SupabaseClient _client;
   static const _pageSize = 1000;
+
+  Future<Result<String>> create(NewTask task) {
+    return guard(
+      () => _client.rpc<String>(
+        'create_task',
+        params: {
+          'p_project_phase_id': task.projectPhaseId,
+          'p_activity': task.activity,
+          'p_scope': task.scope.name,
+          'p_floor_id': task.floorId,
+          'p_apartment_ids': task.apartmentIds,
+          'p_room_type_id': task.roomTypeId,
+          'p_contractor_id': task.contractorId,
+          'p_agreed_price': task.agreedPrice,
+          'p_due_date': task.dueDate?.toIso8601String().split('T').first,
+        },
+      ),
+    );
+  }
 
   /// All project tasks, including those in inactive phases.
   Future<Result<List<TaskSummary>>> fetchForProject(String projectId) {
