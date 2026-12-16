@@ -9,13 +9,13 @@ insert into public.task (id, project_phase_id, scope, activity)
 select 'e0000000-0000-0000-0000-000000000001', id, 'building', 'Tiling'
 from public.project_phase
 where project_id = '40000000-0000-0000-0000-000000000001'
-  and phase_id = '30000000-0000-0000-0000-000000000015';
+  and phase_id = '30000000-0000-0000-0000-000000000014';
 insert into public.task (id, project_phase_id, scope, floor_id, activity)
 select 'e0000000-0000-0000-0000-000000000002', id, 'floor',
   '50000000-0000-0000-0000-000000000020', 'Painting'
 from public.project_phase
 where project_id = '40000000-0000-0000-0000-000000000002'
-  and phase_id = '30000000-0000-0000-0000-000000000018';
+  and phase_id = '30000000-0000-0000-0000-000000000013';
 
 select ok(
   (select security_invoker from pg_catalog.pg_class c

@@ -21,9 +21,7 @@ insert into public.profile (id, company_id, full_name, role) values
 insert into public.project (id, company_id, name, type) values
   ('f0000000-0000-0000-0000-000000000004', 'f0000000-0000-0000-0000-000000000001',
    'Other project', 'house');
-insert into public.project_phase (id, project_id, phase_id, sort_order) values
-  ('f0000000-0000-0000-0000-000000000005', 'f0000000-0000-0000-0000-000000000004',
-   '30000000-0000-0000-0000-000000000001', 1);
+-- The other project gets its default phases from the trigger (#10).
 insert into public.project_member (project_id, profile_id) values
   ('40000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000002');
 insert into public.contractor (company_id, name) values
@@ -34,15 +32,17 @@ insert into public.task (id, project_phase_id, scope, activity)
 select 'e0000000-0000-0000-0000-000000000001', id, 'building', 'Tiling'
 from public.project_phase
 where project_id = '40000000-0000-0000-0000-000000000001'
-  and phase_id = '30000000-0000-0000-0000-000000000015';
+  and phase_id = '30000000-0000-0000-0000-000000000014';
 insert into public.task (id, project_phase_id, scope, activity)
 select 'e0000000-0000-0000-0000-000000000002', id, 'apartments', 'Tiling'
 from public.project_phase
 where project_id = '40000000-0000-0000-0000-000000000002'
-  and phase_id = '30000000-0000-0000-0000-000000000015';
-insert into public.task (id, project_phase_id, scope, activity) values
-  ('e0000000-0000-0000-0000-000000000003', 'f0000000-0000-0000-0000-000000000005',
-   'building', 'Site preparation');
+  and phase_id = '30000000-0000-0000-0000-000000000014';
+insert into public.task (id, project_phase_id, scope, activity)
+select 'e0000000-0000-0000-0000-000000000003', id, 'building', 'Site survey'
+from public.project_phase
+where project_id = 'f0000000-0000-0000-0000-000000000004'
+  and phase_id = '30000000-0000-0000-0000-000000000001';
 insert into public.task_apartment (task_id, apartment_id)
 select 'e0000000-0000-0000-0000-000000000002', id
 from public.apartment
@@ -116,7 +116,7 @@ select is(array(select id from public.company order by 1),
   '{10000000-0000-0000-0000-000000000001}'::uuid[], 'director: company');
 select is((select count(*) from public.profile), 3::bigint, 'director: profile');
 select is((select count(*) from public.contractor), 5::bigint, 'director: contractor');
-select is((select count(*) from public.phase), 20::bigint, 'director: default phases');
+select is((select count(*) from public.phase), 22::bigint, 'director: default phases');
 select is((select count(*) from public.room_type), 14::bigint, 'director: room types');
 select is((select count(*) from public.appointment), 0::bigint, 'director: no appointment');
 select is((select count(*) from public.material), 0::bigint, 'director: no material');
@@ -154,7 +154,7 @@ select is(array(select id from public.company order by 1),
   '{10000000-0000-0000-0000-000000000001}'::uuid[], 'engineer1: company');
 select is((select count(*) from public.profile), 3::bigint, 'engineer1: profile');
 select is((select count(*) from public.contractor), 5::bigint, 'engineer1: contractor');
-select is((select count(*) from public.phase), 20::bigint, 'engineer1: default phases');
+select is((select count(*) from public.phase), 22::bigint, 'engineer1: default phases');
 select is((select count(*) from public.room_type), 14::bigint, 'engineer1: room types');
 
 -- ---------------------------------------------------------------------------
@@ -186,7 +186,7 @@ select is(array(select id from public.company order by 1),
   '{10000000-0000-0000-0000-000000000001}'::uuid[], 'engineer2: company');
 select is((select count(*) from public.profile), 3::bigint, 'engineer2: profile');
 select is((select count(*) from public.contractor), 5::bigint, 'engineer2: contractor');
-select is((select count(*) from public.phase), 20::bigint, 'engineer2: default phases');
+select is((select count(*) from public.phase), 22::bigint, 'engineer2: default phases');
 select is((select count(*) from public.room_type), 14::bigint, 'engineer2: room types');
 
 -- ---------------------------------------------------------------------------

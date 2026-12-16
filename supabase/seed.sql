@@ -53,35 +53,6 @@ from seed_user;
 drop table seed_user;
 
 -- ---------------------------------------------------------------------------
--- 20 default phases (temporary list until the client confirms it, see #10)
--- ---------------------------------------------------------------------------
-insert into public.phase (id, name, sort_order, is_default)
-select
-  ('30000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, name, n::integer, true
-from unnest(array[
-  'Site preparation',
-  'Earthworks',
-  'Foundations',
-  'Structural frame',
-  'Masonry',
-  'Roofing',
-  'Waterproofing',
-  'Windows and doors',
-  'Electrical installations',
-  'Plumbing',
-  'Heating and cooling',
-  'Plastering',
-  'Screed',
-  'Facade',
-  'Tiling',
-  'Drywall',
-  'Flooring',
-  'Painting',
-  'Furniture and finishing',
-  'Landscaping'
-]) with ordinality as p (name, n);
-
--- ---------------------------------------------------------------------------
 -- Room types
 -- ---------------------------------------------------------------------------
 insert into public.room_type (name, is_common) values
@@ -118,12 +89,6 @@ insert into public.project (
 insert into public.project_member (project_id, profile_id, is_lead) values
   ('40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', true),
   ('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', true);
-
-insert into public.project_phase (project_id, phase_id, sort_order)
-select p.id, f.id, f.sort_order
-from public.project p
-cross join public.phase f
-where f.is_default;
 
 -- ---------------------------------------------------------------------------
 -- Floors and apartments

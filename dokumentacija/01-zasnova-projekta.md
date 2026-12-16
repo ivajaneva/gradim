@@ -19,7 +19,7 @@ Danes se informacije izmenjujejo po telefonu, Viberju in v beležkah, zato je te
 | # | Funkcionalnost | Prioriteta |
 |---|---|---|
 | F1 | **Projekti in ekipa** – direktor ustvari projekt (tip, naslov, rok, proračun) z nadstropji in stanovanji ter dodeli inženirje | visoka |
-| F2 | **Faze in naloge** – projekt dobi 20 privzetih faz, inženir jih lahko izklopi ali doda nove. Naloga velja za celo stavbo, nadstropje ali izbrana stanovanja in tip prostora (npr. »vse kopalnice v stavbi«) | visoka |
+| F2 | **Faze in naloge** – projekt dobi 22 privzetih faz, inženir jih lahko izklopi ali doda nove. Naloga velja za celo stavbo, nadstropje ali izbrana stanovanja in tip prostora (npr. »vse kopalnice v stavbi«) | visoka |
 | F3 | **Spremljanje izvedbe** – status *ni začeto / v teku / zaključeno*, neobvezna fotografija ob zaključku | visoka |
 | F4 | **Napake** – napaka s fotografijo in označbo, vezana na nalogo in stanovanje, pošiljanje izvajalcu prek Viberja z enim klikom | visoka |
 | F5 | **Koledar** – prihodi izvajalcev, dobave, ogledi, opomnik večer prej | srednja |
