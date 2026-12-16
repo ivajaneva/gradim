@@ -234,6 +234,47 @@ void main() {
     expect(tasks.created, isEmpty);
   });
 
+  test(
+    'contractor creation removes NULs before trimming name and phone',
+    () async {
+      final vm = await load();
+      await vm.createContractor(
+        name: ' Keramika Pro\u0000',
+        phone: '\u0000 386600\u0000000000 ',
+        trade: 'Tiler',
+      );
+      expect(contractors.created.single, (
+        'Keramika Pro',
+        '386600000000',
+        'Tiler',
+      ));
+      await vm.createContractor(name: 'A\u0000lex', phone: ' \u0000\t ');
+      expect(contractors.created.last, ('Alex', null, null));
+    },
+  );
+
+  test('NUL and whitespace alone cannot satisfy required fields', () async {
+    final vm = await load();
+    const blank = ' \u0000\t \u0000 ';
+    expect(await vm.createContractor(name: blank), isA<Failed<Contractor>>());
+    expect(contractors.created, isEmpty);
+    vm.selectPhase('phase');
+    vm.setActivity(blank);
+    expect(form().invalidFields, {NewTaskField.activity});
+    expect(form().titlePreview, 'Entire building');
+    expect(await vm.submit(), isA<Failed<String>>());
+    expect(tasks.created, isEmpty);
+  });
+
+  test('preview and submission use the same cleaned activity', () async {
+    final vm = await load();
+    vm.selectPhase('phase');
+    vm.setActivity('\u0000 Ti\u0000ling \u0000');
+    expect(form().titlePreview, 'Entire building – Tiling');
+    await vm.submit();
+    expect(tasks.created.single.activity, 'Tiling');
+  });
+
   test('invalid fields block task creation', () async {
     final vm = await load();
     expect(form().invalidFields, {NewTaskField.phase, NewTaskField.activity});

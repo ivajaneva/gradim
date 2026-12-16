@@ -74,13 +74,14 @@ Začetni status naloge je `not_started`.
 ni izbrano nobeno stanovanje. RPC zavrne neznane ali podvojene ID-je stanovanj
 in vrednosti `null` med ID-ji. Nalogo in povezave s stanovanji shrani v eni
 transakciji. Ob napaki se ne shrani nič. Nadomestni naslov za naloge brez
-izbranih stanovanj se uporablja samo pri branju obstoječih podatkov.
+izbranih stanovanj se prikaže tudi v predogledu. Naloge z obsegom `apartments`
+ni mogoče shraniti, dokler ni izbrano vsaj eno stanovanje.
 
 Parametri `p_room_type_id`, `p_contractor_id`, `p_agreed_price` in `p_due_date` so neobvezni.
-Pri izbiri »All rooms« ima tip prostora vrednost `null`. Izvajalec mora pripadati
+Pri izbiri »All« ima tip prostora vrednost `null`. Izvajalec mora pripadati
 podjetju prijavljenega uporabnika. Cena se shrani v obstoječi stolpec tipa
 `numeric(14,2)` in ne sme biti negativna. Aktivnost opisuje delo (npr. `Tiling`).
-Tip prostora je že vključen v naslov.
+Če je tip prostora izbran, ga pogled sam vključi v naslov.
 
 V prototipu uporabnik izvajalca vnese ročno v kratkem obrazcu na zaslonu 05.
 Obvezno je le ime izvajalca. Telefonska številka in obrt sta neobvezni.

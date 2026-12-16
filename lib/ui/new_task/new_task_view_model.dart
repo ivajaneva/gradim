@@ -15,6 +15,9 @@ import '../../repositories/phase_repository.dart';
 import '../../repositories/room_type_repository.dart';
 import '../../repositories/task_repository.dart';
 
+// PostgreSQL text cannot contain NUL, which trim() alone leaves intact.
+String cleanTaskText(String value) => value.replaceAll('\u0000', '').trim();
+
 enum NewTaskField {
   phase,
   activity,
@@ -94,7 +97,7 @@ class NewTaskState {
 
   Set<NewTaskField> get invalidFields => Set.unmodifiable({
     if (!phases.any((p) => p.id == projectPhaseId)) NewTaskField.phase,
-    if (activity.trim().isEmpty) NewTaskField.activity,
+    if (cleanTaskText(activity).isEmpty) NewTaskField.activity,
     if (scope == TaskScope.floor && _floor == null) NewTaskField.floor,
     if (scope == TaskScope.apartments &&
         (apartmentIds.isEmpty ||
@@ -256,7 +259,9 @@ class NewTaskViewModel extends AsyncNotifier<Result<NewTaskState>> {
     String? trade,
   }) async {
     final form = _editable;
-    if (form == null || name.trim().isEmpty) {
+    final cleanName = cleanTaskText(name);
+    final cleanPhone = cleanTaskText(phone ?? '');
+    if (form == null || cleanName.isEmpty) {
       return const Failed(Failure.conflict);
     }
 
@@ -264,7 +269,11 @@ class NewTaskViewModel extends AsyncNotifier<Result<NewTaskState>> {
     state = AsyncData(Success(form._copy(isCreatingContractor: true)));
     final result = await ref
         .read(contractorRepositoryProvider)
-        .create(name: name.trim(), phone: phone, trade: trade);
+        .create(
+          name: cleanName,
+          phone: cleanPhone.isEmpty ? null : cleanPhone,
+          trade: trade,
+        );
     if (!currentRef.mounted) return result;
     if (result case Success(:final value)) {
       state = AsyncData(
@@ -289,7 +298,7 @@ class NewTaskViewModel extends AsyncNotifier<Result<NewTaskState>> {
 
     final task = NewTask(
       projectPhaseId: form.projectPhaseId!,
-      activity: form.activity.trim(),
+      activity: cleanTaskText(form.activity),
       scope: form.scope,
       floorId: form.floorId,
       apartmentIds: form._selectedApartments.map((a) => a.id).toList(),
@@ -333,8 +342,9 @@ String taskTitlePreview({
   };
   final showRoom = scope != TaskScope.apartments || apartmentLabels.isNotEmpty;
   final prefix = [?location, if (showRoom) ?roomName].join(' · ');
+  final cleanActivity = cleanTaskText(activity);
   return [
     if (prefix.isNotEmpty) prefix,
-    if (activity.trim().isNotEmpty) activity.trim(),
+    if (cleanActivity.isNotEmpty) cleanActivity,
   ].join(' – ');
 }
