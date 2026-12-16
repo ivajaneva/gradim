@@ -57,6 +57,38 @@ Pogled ohrani tudi naloge izklopljenih faz. Tako upravljanje faz še vedno prika
 števce, ob ponovnem vklopu pa so naloge spet vidne. Plan del prikazuje in šteje samo naloge
 aktivnih faz. Enako pravilo velja za izračun napredka projekta (#9 in #21).
 
+## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
+
+Funkcija `public.create_task` vrne UUID nove naloge. Obvezni parametri so
+`p_project_phase_id` (aktivna faza projekta), `p_activity` (besedilo z vsaj enim
+znakom, ki ni presledek ali drug beli znak) in `p_scope`. Faza določa projekt.
+Začetni status naloge je `not_started`.
+
+| Obseg | `p_floor_id` | `p_apartment_ids` |
+|---|---|---|
+| `building` | Brez nadstropja | Brez stanovanj |
+| `floor` | Eno nadstropje projekta | Brez stanovanj |
+| `apartments` | Brez nadstropja | Eno ali več različnih stanovanj istega projekta, lahko v različnih nadstropjih |
+
+Če polje stanovanj izpustimo, mu dodelimo vrednost `null` ali podamo prazno polje,
+ni izbrano nobeno stanovanje. RPC zavrne neznane ali podvojene ID-je stanovanj
+in vrednosti `null` med ID-ji. Nalogo in povezave s stanovanji shrani v eni
+transakciji. Ob napaki se ne shrani nič. Nadomestni naslov za naloge brez
+izbranih stanovanj se uporablja samo pri branju obstoječih podatkov.
+
+Parametri `p_room_type_id`, `p_contractor_id`, `p_agreed_price` in `p_due_date` so neobvezni.
+Pri izbiri »All rooms« ima tip prostora vrednost `null`. Izvajalec mora pripadati
+podjetju prijavljenega uporabnika. Cena se shrani v obstoječi stolpec tipa
+`numeric(14,2)` in ne sme biti negativna. Aktivnost opisuje delo (npr. `Tiling`).
+Tip prostora je že vključen v naslov.
+
+V prototipu uporabnik izvajalca vnese ročno v kratkem obrazcu na zaslonu 05.
+Obvezno je le ime izvajalca. Telefonska številka in obrt sta neobvezni.
+Izvajalec se shrani ločeno, zato ostane na voljo tudi po preklicu ustvarjanja naloge.
+V prihodnji različici bo uporabnik lahko izbral stik iz telefonskega imenika.
+Aplikacija bo v istem obrazcu vnaprej izpolnila ime in telefonsko številko ter
+uporabila obstoječe zaledje. Prototip nima dostopa do telefonskega imenika.
+
 ## Privzete faze gradnje
 
 Vsak nov projekt ob ustvarjanju samodejno dobi 22 privzetih faz v spodnjem vrstnem redu (prožilec `copy_default_phases` na tabeli `project`). Seznam je pripravil inženir naročnika za stanovanjsko stavbo. Vodovod in elektrika imata dve fazi: v prvi se cevi in kabli vgradijo v stene, v drugi se po keramiki namestijo sanitarije, stikala in svetila. Podfaze (npr. armatura, beton, zidanje), vzporedna dela (klimatizacija, montaža dvigala) in izvajalci so naloge znotraj faz. Vrstni red faz na posameznem projektu (npr. zamenjava 13 in 14) se spreminja v `project_phase.sort_order`. V bazi so imena faz v angleščini.
