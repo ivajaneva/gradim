@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,18 +23,26 @@ ProjectPhase _phase(String id, {bool active = true}) => ProjectPhase(
   isActive: active,
 );
 
-TaskSummary _task(String id, String phase, {bool completed = false}) =>
-    TaskSummary(
-      taskId: id,
-      projectId: 'a',
-      projectPhaseId: phase,
-      scope: TaskScope.apartments,
-      activity: 'Tiling',
-      status: completed ? TaskStatus.completed : TaskStatus.inProgress,
-      title: 'Task $id',
-      isOverdue: false,
-      apartmentLabels: const ['1', '2', '3'],
-    );
+TaskSummary _task(
+  String id,
+  String phase, {
+  bool completed = false,
+  TaskStatus? status,
+  String? contractor,
+  double? price,
+}) => TaskSummary(
+  taskId: id,
+  projectId: 'a',
+  projectPhaseId: phase,
+  scope: TaskScope.apartments,
+  activity: 'Tiling',
+  status: status ?? (completed ? TaskStatus.completed : TaskStatus.inProgress),
+  contractorName: contractor,
+  agreedPrice: price,
+  title: 'Task $id',
+  isOverdue: false,
+  apartmentLabels: const ['1', '2', '3'],
+);
 
 void main() {
   late FakePhaseRepository phases;
@@ -157,6 +167,80 @@ void main() {
     expect(find.text('Retry'), findsNothing);
   });
 
+  testWidgets(
+    'completed and empty phases start closed, unfinished phases start open',
+    (tester) async {
+      phases.projects['a'] = Success([
+        _phase('one'),
+        _phase('two'),
+        _phase('three'),
+      ]);
+      tasks.projects['a'] = Success([
+        _task('done', 'one', completed: true),
+        _task('todo', 'three', status: TaskStatus.notStarted),
+      ]);
+      await pumpScreen(tester);
+
+      expect(find.text('1/1'), findsOneWidget);
+      expect(find.text('Task done'), findsNothing);
+      expect(find.text('0/0'), findsOneWidget);
+      expect(find.text('Task todo'), findsOneWidget);
+      expect(find.byTooltip('Not started'), findsOneWidget);
+      expect(find.byIcon(Icons.circle_outlined), findsOneWidget);
+      expect(
+        tester.getSize(find.widgetWithText(ListTile, 'Task todo')).height,
+        greaterThanOrEqualTo(kMinInteractiveDimension),
+      );
+    },
+  );
+
+  testWidgets('manual expansion and collapse survive a plan reload', (
+    tester,
+  ) async {
+    tasks.projects['a'] = Success([
+      _task('done', 'one', completed: true),
+      _task('unfinished', 'two'),
+    ]);
+    await pumpScreen(
+      tester,
+      onAddTask: () async {
+        tasks.projects['a'] = Success([
+          _task('done', 'one', completed: true),
+          _task('unfinished', 'two'),
+          _task('new', 'two'),
+        ]);
+        return true;
+      },
+    );
+    await tester.tap(find.text('Phase one'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Phase two'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0/2'), findsOneWidget);
+    expect(find.text('Task done'), findsOneWidget);
+    expect(find.text('Task unfinished'), findsNothing);
+    expect(find.text('Task new'), findsNothing);
+  });
+
+  testWidgets('shows contractor, grouped prices and distinct task indicators', (
+    tester,
+  ) async {
+    tasks.projects['a'] = Success([
+      _task('first', 'one', completed: true, contractor: 'Ana', price: 3900000),
+      _task('second', 'one', price: 150000.50),
+    ]);
+    await pumpScreen(tester);
+
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('3.900.000'), findsOneWidget);
+    expect(find.text('150.000,50'), findsOneWidget);
+    expect(find.byIcon(Icons.circle), findsOneWidget);
+    expect(find.byIcon(Icons.contrast), findsOneWidget);
+  });
+
   testWidgets('phase management includes active and inactive phases', (
     tester,
   ) async {
@@ -169,7 +253,71 @@ void main() {
 
     expect(tester.widget<SwitchListTile>(phaseSwitch('three')).value, isFalse);
 
-    expect(find.text('1/2 tasks completed'), findsOneWidget);
+    expect(
+      find.descendant(of: phaseSwitch('one'), matching: find.text('1/2')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSize(phaseSwitch('one')).height,
+      greaterThanOrEqualTo(kMinInteractiveDimension),
+    );
+  });
+
+  testWidgets('an empty phase is deactivated without confirmation', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await openManagePhases(tester);
+    await tester.tap(phaseSwitch('two'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(phases.updates, [('two', false)]);
+    await closeManagePhases(tester);
+    expect(find.text('Phase two'), findsNothing);
+  });
+
+  testWidgets('a pending save keeps the sheet open and reports a failure', (
+    tester,
+  ) async {
+    final gate = phases.updateGate = Completer<void>();
+    phases.updateResult = const Failed(Failure.noConnection);
+    await pumpScreen(tester);
+    await openManagePhases(tester);
+    await tester.tap(phaseSwitch('one'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(phases.updates, isEmpty);
+
+    await tester.tap(find.text('Deactivate'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(phaseSwitch('two')).onChanged, isNull);
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+          .onPressed,
+      isNull,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.text('Manage phases'), const Offset(0, 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(SwitchListTile), findsNWidgets(3));
+    expect(phases.updates, [('one', false)]);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('No connection to the server.'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(phaseSwitch('one')).value, isTrue);
+    expect(
+      tester.widget<SwitchListTile>(phaseSwitch('two')).onChanged,
+      isNotNull,
+    );
+    await closeManagePhases(tester);
   });
 
   testWidgets('confirming deactivation hides a populated phase', (

@@ -258,11 +258,11 @@ insert into seed_task values
   (131, '40000000-0000-0000-0000-000000000001', 13, 'floor', 3, null, 17, 'Painting', 'completed', -24, 450000, null, null),
   (132, '40000000-0000-0000-0000-000000000001', 13, 'floor', 4, null, 17, 'Painting', 'completed', -20, 450000, null, null),
   -- Liman 4: phase 14 in progress, two tasks are late (134, 137)
-  (133, '40000000-0000-0000-0000-000000000001', 14, 'apartments', null, 'Bathroom', 1, 'Bathroom tiling', 'completed', -10, 1800000, 1, 12),
-  (134, '40000000-0000-0000-0000-000000000001', 14, 'apartments', null, 'Bathroom', 1, 'Bathroom tiling', 'in_progress', -3, 1800000, 13, 24),
-  (135, '40000000-0000-0000-0000-000000000001', 14, 'building', null, 'Kitchen', 1, 'Kitchen tiling', 'in_progress', 5, 1200000, null, null),
-  (136, '40000000-0000-0000-0000-000000000001', 14, 'building', null, 'Balcony', 1, 'Balcony tiling', 'not_started', 5, 800000, null, null),
-  (137, '40000000-0000-0000-0000-000000000001', 14, 'building', null, 'Stairwell', 1, 'Stairwell tiling', 'not_started', -2, 600000, null, null),
+  (133, '40000000-0000-0000-0000-000000000001', 14, 'apartments', null, 'Bathroom', 1, 'Tiling', 'completed', -10, 1800000, 1, 12),
+  (134, '40000000-0000-0000-0000-000000000001', 14, 'apartments', null, 'Bathroom', 1, 'Tiling', 'in_progress', -3, 1800000, 13, 24),
+  (135, '40000000-0000-0000-0000-000000000001', 14, 'building', null, 'Kitchen', 1, 'Tiling', 'in_progress', 5, 1200000, null, null),
+  (136, '40000000-0000-0000-0000-000000000001', 14, 'building', null, 'Balcony', 1, 'Tiling', 'not_started', 5, 800000, null, null),
+  (137, '40000000-0000-0000-0000-000000000001', 14, 'building', null, 'Stairwell', 1, 'Tiling', 'not_started', -2, 600000, null, null),
   -- Liman 4: phases 15-21 not started
   (138, '40000000-0000-0000-0000-000000000001', 15, 'apartments', null, 'Bathroom', 3, 'Sanitary fixtures', 'not_started', 20, 2400000, 1, 24),
   (139, '40000000-0000-0000-0000-000000000001', 15, 'building', null, null, 3, 'Water meters', 'not_started', 18, 500000, null, null),

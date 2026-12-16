@@ -68,7 +68,9 @@ class WorkPlanScreen extends ConsumerWidget {
                   context: context,
                   isScrollControlled: true,
                   useSafeArea: true,
-                  showDragHandle: true,
+                  // A drag can dismiss the route without consulting PopScope.
+                  enableDrag: false,
+                  showDragHandle: false,
                   builder: (_) => _ManagePhasesSheet(projectId: projectId),
                 );
               }
@@ -125,40 +127,40 @@ class _ManagePhasesSheetState extends ConsumerState<_ManagePhasesSheet> {
   Future<void> _togglePhase(PhaseGroup group, bool isActive) async {
     if (_pendingPhaseId != null) return;
 
+    if (!isActive && group.tasks.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Deactivate phase?'),
+          content: Text(
+            '${group.phase.name ?? 'This phase'} contains '
+            '${group.totalCount} ${group.totalCount == 1 ? 'task' : 'tasks'}. '
+            'The phase and its tasks will be hidden from the '
+            'work plan, but they will not be deleted. '
+            'You can activate the phase again at any time.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Deactivate'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || confirmed != true) return;
+    }
+
     setState(() {
       _pendingPhaseId = group.phase.id;
       _errorMessage = null;
     });
 
     try {
-      if (!isActive && group.tasks.isNotEmpty) {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Deactivate phase?'),
-            content: Text(
-              '${group.phase.name ?? 'This phase'} contains '
-              '${group.totalCount} tasks. '
-              'The phase and its tasks will be hidden from the '
-              'work plan, but they will not be deleted. '
-              'You can activate the phase again at any time.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Deactivate'),
-              ),
-            ],
-          ),
-        );
-
-        if (!mounted || confirmed != true) return;
-      }
-
       final result = await ref
           .read(workPlanViewModelProvider(widget.projectId).notifier)
           .setActive(group.phase.id, isActive);
@@ -192,87 +194,103 @@ class _ManagePhasesSheetState extends ConsumerState<_ManagePhasesSheet> {
     final result = state.value;
     final plan = result is Success<WorkPlanState> ? result.value : null;
 
-    return SafeArea(
-      top: false,
-      child: FractionallySizedBox(
-        heightFactor: 0.8,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Manage phases',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: _pendingPhaseId != null
-                        ? null
-                        : () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Choose which phases appear in the work plan.'),
-              ),
-            ),
-            if (_errorMessage != null)
+    return PopScope(
+      canPop: _pendingPhaseId == null,
+      child: SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.8,
+          child: Column(
+            children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Text(
-                  _errorMessage!,
-                  style: TextStyle(color: theme.colorScheme.error),
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Manage phases',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: _pendingPhaseId != null
+                          ? null
+                          : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
                 ),
               ),
-            const Divider(height: 1),
-            Expanded(
-              child: state.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : plan == null
-                  ? const Center(child: Text('Could not load phases.'))
-                  : plan.allPhases.isEmpty
-                  ? const Center(child: Text('No phases available.'))
-                  : ListView.separated(
-                      itemCount: plan.allPhases.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final group = plan.allPhases[index];
-                        final isPending = _pendingPhaseId == group.phase.id;
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Choose which phases appear in the work plan.'),
+                ),
+              ),
+              if (_errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text(
+                    _errorMessage!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              const Divider(height: 1),
+              Expanded(
+                child: state.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : plan == null
+                    ? const Center(child: Text('Could not load phases.'))
+                    : plan.allPhases.isEmpty
+                    ? const Center(child: Text('No phases available.'))
+                    : ListView.separated(
+                        itemCount: plan.allPhases.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final group = plan.allPhases[index];
+                          final isPending = _pendingPhaseId == group.phase.id;
 
-                        return SwitchListTile(
-                          key: ValueKey('manage-phase-${group.phase.id}'),
-                          title: Text(group.phase.name ?? 'Unnamed phase'),
-                          subtitle: Text(
-                            '${group.completedCount}/'
-                            '${group.totalCount} tasks completed',
-                          ),
-                          secondary: isPending
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                          return SwitchListTile(
+                            key: ValueKey('manage-phase-${group.phase.id}'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                            ),
+                            title: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    group.phase.name ?? 'Unnamed phase',
+                                    style: theme.textTheme.bodyMedium,
                                   ),
-                                )
-                              : null,
-                          value: group.phase.isActive,
-                          onChanged: _pendingPhaseId != null
-                              ? null
-                              : (value) => _togglePhase(group, value),
-                        );
-                      },
-                    ),
-            ),
-          ],
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${group.completedCount}/${group.totalCount}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            secondary: isPending
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : null,
+                            value: group.phase.isActive,
+                            onChanged: _pendingPhaseId != null
+                                ? null
+                                : (value) => _togglePhase(group, value),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -287,16 +305,17 @@ class _PhaseList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (plan.activePhases.isEmpty) {
+    final phases = plan.activePhases;
+    if (phases.isEmpty) {
       return const _Message('No active phases.');
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: plan.activePhases.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      padding: const EdgeInsets.all(12),
+      itemCount: phases.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 6),
       itemBuilder: (context, index) {
-        final group = plan.activePhases[index];
+        final group = phases[index];
 
         return _PhaseSection(group: group, onOpenTask: onOpenTask);
       },
@@ -315,11 +334,15 @@ class _PhaseSection extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
+      elevation: 0.5,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         key: PageStorageKey(group.phase.id),
-        initiallyExpanded: group.tasks.isNotEmpty,
+        initiallyExpanded: group.completedCount < group.totalCount,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        minTileHeight: kMinInteractiveDimension,
+        shape: const Border(),
         title: Row(
           children: [
             Expanded(
@@ -339,7 +362,11 @@ class _PhaseSection extends StatelessWidget {
         ),
         children: [
           for (var i = 0; i < group.tasks.length; i++) ...[
-            const Divider(height: 1),
+            Divider(
+              height: 1,
+              thickness: 0.5,
+              color: theme.colorScheme.outlineVariant,
+            ),
             _TaskTile(
               task: group.tasks[i],
               onTap: onOpenTask == null
@@ -366,10 +393,17 @@ class _TaskTile extends StatelessWidget {
     final theme = Theme.of(context);
 
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      minTileHeight: kMinInteractiveDimension,
+      minVerticalPadding: 6,
+      minLeadingWidth: 16,
+      horizontalTitleGap: 10,
       leading: _TaskStatusIndicator(task.status),
       title: Text(
         task.title,
-        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
       ),
       subtitle: task.contractorName == null ? null : Text(task.contractorName!),
       trailing: task.agreedPrice == null
@@ -377,7 +411,7 @@ class _TaskTile extends StatelessWidget {
           : Text(
               _formatPrice(task.agreedPrice!),
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
             ),
       onTap: onTap,
@@ -400,7 +434,7 @@ class _TaskStatusIndicator extends StatelessWidget {
         colors.outline,
         'Not started',
       ),
-      TaskStatus.inProgress => (Icons.timelapse, colors.primary, 'In progress'),
+      TaskStatus.inProgress => (Icons.contrast, colors.primary, 'In progress'),
       TaskStatus.completed => (Icons.circle, Colors.green, 'Completed'),
     };
 
@@ -412,7 +446,12 @@ class _TaskStatusIndicator extends StatelessWidget {
 }
 
 String _formatPrice(double price) {
-  return price.toStringAsFixed(price == price.truncateToDouble() ? 0 : 2);
+  final parts = price.toStringAsFixed(2).split('.');
+  final grouped = parts.first.replaceAllMapped(
+    RegExp(r'\d(?=(\d{3})+$)'),
+    (match) => '${match[0]}.',
+  );
+  return parts.last == '00' ? grouped : '$grouped,${parts.last}';
 }
 
 String _messageFor(Failure failure) => switch (failure) {

@@ -62,11 +62,14 @@ security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
 | Podatki | Direktor | Inženir | Drugi prijavljeni uporabniki, neprijavljeni |
 | --- | --- | --- | --- |
 | `company`, `profile`, `contractor` | svoje podjetje | svoje podjetje | nič |
-| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogled `task_by_apartment` | vsi projekti podjetja | samo projekti, kjer je član | nič |
+| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogleda `task_by_apartment` in `task_overview` | vsi projekti podjetja | samo projekti, kjer je član | nič |
 | `phase` (privzete faze), `room_type` | vse | vse | samo branje, tudi brez prijave |
 | `appointment`, `material`, `material_movement`, `material_request` | zaenkrat nič | zaenkrat nič | nič |
 
 - Članstvo v projektu drugega podjetja ne da nobenih pravic.
+- Pogled `task_overview` uporablja `security_invoker = true`, zato pri branju veljajo
+  pravice klicatelja in pravila RLS izvornih tabel. Vloga `authenticated` ima na
+  pogledu samo pravico `SELECT`, vloga `anon` pa nima dostopa.
 - Račun brez vrstice v `profile` (brez vloge in podjetja) ne vidi nobenih podatkov.
 - Fotografija, ki je povezana z nalogo in z napako, je vidna samo, če sta vidni obe.
 - Samostojna registracija je omogočena, vendar samostojno registriran račun
@@ -75,11 +78,15 @@ security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
 
 ### Pisanje
 
-Prijavljeni uporabniki imajo na tabelah samo pravico `select`. Vsaka
-funkcionalnost doda pisanje, ki ga potrebuje, v svoji migraciji: `grant`
-(kadar je mogoče za posamezne stolpce, na primer
-`grant update (is_active) on public.project_phase`) in pravilo RLS.
+Osnovna pravica prijavljenih uporabnikov je branje. Vsaka funkcionalnost
+v svoji migraciji doda potrebne pravice za pisanje in ustrezno pravilo RLS.
 Operacije, ki spremenijo več tabel hkrati, gredo prek funkcij SQL.
+
+Za vklop in izklop faz (#22) ima vloga `authenticated` na tabeli `project_phase`
+pravico `UPDATE` samo za stolpec `is_active`. Pravilo `update_accessible_project_phase`
+preveri `private.can_access_project(project_id)` pred spremembo (`USING`) in po njej
+(`WITH CHECK`). Inženir lahko spremeni faze projektov svojega podjetja, kjer je član,
+direktor pa faze vseh projektov svojega podjetja. Izklop faze ne spremeni ali izbriše nalog.
 
 Pravila za pisanje podatkov projekta uporabljajo `private.can_access_project(...)`,
 zato lahko direktor na vseh projektih podjetja naredi vse, kar lahko inženir.

@@ -21,6 +21,42 @@ Podatki so v **Supabase (PostgreSQL)**, fotografije v Supabase Storage (v bazi j
 - **Zaloga materiala** se ne shranjuje, ampak izračuna iz premikov (naročilo + dokup − poraba − vračilo).
 - **Pravice (RLS):** inženir vidi samo projekte, kjer je član; direktor vse projekte svojega podjetja in edini odobri zahtevke.
 
+## Pregled nalog in sestavljanje naslovov
+
+Pogled `task_overview` vrne po eno vrstico za vsako nalogo, do katere ima uporabnik dostop.
+Oznake stanovanj združi v polje `apartment_labels`, zato se naloga za več stanovanj v planu
+prikaže in šteje samo enkrat. Naloge se razvrščajo po fazah s ključem `project_phase_id`.
+
+Naslov `title` ima obliko **lokacija · tip prostora – aktivnost**. Če tip prostora ni izbran,
+odpade tudi ločilo `·`. Pogled uporabi shranjeno oznako nadstropja, ime tipa prostora in
+besedilo aktivnosti. Primeri prikazujejo angleške naslove v aplikaciji.
+
+| Obseg | S tipom prostora | Brez tipa prostora |
+|---|---|---|
+| Eno stanovanje | `Apartment 12 · Bathroom – Tiling` | `Apartment 12 – Painting` |
+| Dve stanovanji | `Apartments 12, 13 · Kitchen – Installation` | `Apartments 12, 13 – Painting` |
+| Tri ali več stanovanj | `5 apartments · Bathroom – Tiling` | `5 apartments – Painting` |
+| Nadstropje | `2nd floor · Hallway – Painting` | `2nd floor – Painting` |
+| Cela stavba | `Entire building · Bathroom – Tiling` | `Entire building – Finish coat` |
+
+Pri obsegu `apartments` polje `apartment_labels` vsebuje vse vidne oznake izbranih stanovanj
+istega projekta, tudi kadar naslov prikazuje le njihovo število. Vrstni red določa
+`floor.sort_order`, nato se številčne oznake razvrstijo po številčni vrednosti (9 pred 10),
+za njimi pa preostale po besedilu. Pri enakih oznakah odloča ID stanovanja.
+Če ni vidnih povezav s stanovanji, je polje prazno, naslov pa izpusti tudi tip prostora
+(npr. `Apartments not specified – Tiling`). Pri obsegih `floor` in `building` je polje vedno prazno.
+
+Za celo stavbo smo namenoma spremenili prvotna primera iz naloge #22. Namesto »Vse kopalnice«
+uporabimo `Entire building · Bathroom`. Tudi kadar tip prostora ni izbran, se naslov začne
+z `Entire building`. Ime faze (npr. »Fasada«) ostane v ločenem polju `phase_name`.
+
+Naloga zamuja (`is_overdue = true`), če ima rok pred današnjim datumom v bazi
+(`current_date`) in njen status ni `completed`. Naloga brez roka ali z današnjim rokom ne zamuja.
+
+Pogled ohrani tudi naloge izklopljenih faz. Tako upravljanje faz še vedno prikazuje njihove
+števce, ob ponovnem vklopu pa so naloge spet vidne. Plan del prikazuje in šteje samo naloge
+aktivnih faz. Enako pravilo velja za izračun napredka projekta (#9 in #21).
+
 ## Privzete faze gradnje
 
 Vsak nov projekt ob ustvarjanju samodejno dobi 22 privzetih faz v spodnjem vrstnem redu (prožilec `copy_default_phases` na tabeli `project`). Seznam je pripravil inženir naročnika za stanovanjsko stavbo. Vodovod in elektrika imata dve fazi: v prvi se cevi in kabli vgradijo v stene, v drugi se po keramiki namestijo sanitarije, stikala in svetila. Podfaze (npr. armatura, beton, zidanje), vzporedna dela (klimatizacija, montaža dvigala) in izvajalci so naloge znotraj faz. Vrstni red faz na posameznem projektu (npr. zamenjava 13 in 14) se spreminja v `project_phase.sort_order`. V bazi so imena faz v angleščini.
