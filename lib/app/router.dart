@@ -29,6 +29,7 @@ class AppRoutes {
 
   static const roomTypes = '/projects/room-types';
 
+  static String project(String projectId) => '/projects/$projectId';
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
   static String newTask(String projectId) => '${workPlan(projectId)}/new-task';
 }
@@ -85,6 +86,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'room-types',
                     builder: (context, state) => const RoomTypesScreen(),
+                  ),
+                  // Temporary: the project overview comes in #21.
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => Scaffold(
+                      appBar: AppBar(),
+                      body: const Center(child: Text('Project overview')),
+                    ),
                   ),
                   GoRoute(
                     path: ':id/work-plan',
