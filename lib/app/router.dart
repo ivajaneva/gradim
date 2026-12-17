@@ -6,6 +6,7 @@ import '../core/result/failure.dart';
 import '../core/result/result.dart';
 import '../models/profile.dart';
 import '../ui/login/login_screen.dart';
+import '../ui/new_task/new_task_screen.dart';
 import '../ui/projects/projects_screen.dart';
 import '../ui/room_types/room_types_screen.dart';
 import '../ui/work_plan/work_plan_screen.dart';
@@ -20,6 +21,7 @@ class AppRoutes {
   static const roomTypes = '/projects/room-types';
 
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
+  static String newTask(String projectId) => '${workPlan(projectId)}/new-task';
 }
 
 /// All screens of the app and their paths.
@@ -65,7 +67,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => WorkPlanScreen(
               projectId: state.pathParameters['id']!,
               projectName: state.extra is String ? state.extra as String : null,
+              onAddTask: () => context.push<bool>(
+                AppRoutes.newTask(state.pathParameters['id']!),
+                extra: state.extra,
+              ),
             ),
+            routes: [
+              GoRoute(
+                path: 'new-task',
+                builder: (context, state) => NewTaskScreen(
+                  projectId: state.pathParameters['id']!,
+                  projectName: state.extra is String
+                      ? state.extra as String
+                      : null,
+                ),
+              ),
+            ],
           ),
         ],
       ),

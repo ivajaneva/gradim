@@ -93,11 +93,36 @@ zato lahko direktor na vseh projektih podjetja naredi vse, kar lahko inženir.
 Pravila samo za direktorja (ustvarjanje projekta, odobritev zahtevkov za
 material, statistika podjetja) dodatno preverijo `private.is_director()`.
 
+### Pravice za ustvarjanje nalog (#23)
+
+Prijavljeni uporabniki ustvarjajo naloge s klicem funkcije `public.create_task`.
+V tabeli `task` in `task_apartment` ne morejo neposredno vstavljati vrstic.
+RPC uporablja `security definer` in prazno iskalno pot (`search_path`).
+Lastnik funkcije je namenska vloga `gradim_task_creator`, ki se ne more prijaviti
+ali obiti pravil RLS. Obstoječa pravila branja in funkcija `private.can_access_project`
+upoštevajo identiteto klicatelja. Inženir lahko ustvarja naloge na projektih svojega
+podjetja, kjer je član, direktor pa na vseh projektih svojega podjetja.
+
+Funkcija z ukazom `FOR SHARE` zaklene aktivno fazo do konca transakcije.
+PostgreSQL za tak zaklep zahteva pravico `UPDATE`, vendar pravilo za posodabljanje
+tej vlogi preprečuje spremembo vrstice. Pravila za vstavljanje preverijo dostop
+do projekta in dovolijo povezavo s stanovanjem le za nalogo z obsegom `apartments`
+na istem projektu. RPC primerja število shranjenih povezav s številom zahtevanih
+in ob neujemanju sproži napako.
+
+Pri vnosu izvajalca v tabelo `contractor` lahko uporabnik poda le `name`, `phone`
+in `trade`. Podjetje določi funkcija `private.current_company_id()`. Pravilo RLS
+zahteva, da izvajalec pripada temu podjetju in da ime ni prazno ali sestavljeno
+samo iz belih znakov. Pri ročnem vnosu in pri prihodnji izbiri stika iz telefonskega
+imenika aplikaciji ni treba poslati ID-ja podjetja.
+
 ### Pomožne funkcije
 
 Pravila uporabljajo funkcije v shemi `private`. Funkcije so `security
 definer`, zato berejo `profile`, `project` in `project_member` ne glede na
-pravila branja uporabnika. Izvaja jih lahko samo vloga `authenticated`.
+pravila branja uporabnika. Izvaja jih lahko vloga `authenticated`.
+Vloga `gradim_task_creator` lahko kliče tudi funkciji `private.current_company_id()`
+in `private.can_access_project(uuid)`.
 
 | Funkcija | Vrne |
 | --- | --- |

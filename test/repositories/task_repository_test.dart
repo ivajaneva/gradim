@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gradim/core/result/failure.dart';
 import 'package:gradim/core/result/result.dart';
+import 'package:gradim/models/new_task.dart';
 import 'package:gradim/models/task_summary.dart';
 import 'package:gradim/repositories/task_repository.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +23,109 @@ Map<String, dynamic> _task(int index) => {
 };
 
 void main() {
+  group('create', () {
+    const taskId = '70000000-0000-0000-0000-000000000123';
+    const ids = [
+      '80000000-0000-0000-0000-000000000001',
+      '80000000-0000-0000-0000-000000000002',
+    ];
+
+    Future<Map<String, dynamic>> create(NewTask task) async {
+      final requests = <http.Request>[];
+      final repo = TaskRepository(mockSupabase(requests, [(200, taskId)]));
+      final result = await repo.create(task);
+      expect((result as Success<String>).value, taskId);
+      final request = requests.single;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/rest/v1/rpc/create_task');
+      return jsonDecode(request.body) as Map<String, dynamic>;
+    }
+
+    test(
+      'maps apartment UUIDs, optional details and a calendar date',
+      () async {
+        final params = await create(
+          NewTask(
+            projectPhaseId: 'phase',
+            activity: 'Tiling',
+            scope: TaskScope.apartments,
+            apartmentIds: ids,
+            roomTypeId: 'room',
+            contractorId: 'contractor',
+            agreedPrice: 1234.50,
+            dueDate: DateTime(2027, 1, 2, 0, 15),
+          ),
+        );
+        expect(params, {
+          'p_project_phase_id': 'phase',
+          'p_activity': 'Tiling',
+          'p_scope': 'apartments',
+          'p_floor_id': null,
+          'p_apartment_ids': ids,
+          'p_room_type_id': 'room',
+          'p_contractor_id': 'contractor',
+          'p_agreed_price': 1234.50,
+          'p_due_date': '2027-01-02',
+        });
+      },
+    );
+
+    test('building tasks preserve nulls and an empty selection', () async {
+      final params = await create(
+        NewTask(
+          projectPhaseId: 'phase',
+          activity: 'Painting',
+          scope: TaskScope.building,
+        ),
+      );
+      expect(params, {
+        'p_project_phase_id': 'phase',
+        'p_activity': 'Painting',
+        'p_scope': 'building',
+        'p_floor_id': null,
+        'p_apartment_ids': [],
+        'p_room_type_id': null,
+        'p_contractor_id': null,
+        'p_agreed_price': null,
+        'p_due_date': null,
+      });
+    });
+
+    test('floor tasks send a floor ID and preserve zero price', () async {
+      final params = await create(
+        NewTask(
+          projectPhaseId: 'phase',
+          activity: 'Painting',
+          scope: TaskScope.floor,
+          floorId: 'floor',
+          agreedPrice: 0,
+        ),
+      );
+      expect(params['p_scope'], 'floor');
+      expect(params['p_floor_id'], 'floor');
+      expect(params['p_apartment_ids'], isEmpty);
+      expect(params['p_agreed_price'], 0);
+    });
+
+    test('propagates a rejected task without a second write', () async {
+      final requests = <http.Request>[];
+      final repo = TaskRepository(
+        mockSupabase(requests, [
+          (403, {'code': '42501', 'message': 'Denied'}),
+        ]),
+      );
+      final result = await repo.create(
+        NewTask(
+          projectPhaseId: 'phase',
+          activity: 'Painting',
+          scope: TaskScope.building,
+        ),
+      );
+      expect((result as Failed<String>).failure, Failure.noPermission);
+      expect(requests, hasLength(1));
+    });
+  });
+
   group('fetchForProject', () {
     Future<Result<List<TaskSummary>>> fetch(
       List<(int, Object)> responses,
