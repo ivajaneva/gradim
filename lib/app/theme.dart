@@ -163,10 +163,15 @@ ThemeData buildAppTheme() {
       secondarySelectedColor: AppColors.dark,
       side: const BorderSide(color: AppColors.outline),
       shape: const StadiumBorder(),
-      labelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-      secondaryLabelStyle: textTheme.bodyMedium?.copyWith(
-        color: Colors.white,
+      // White text on the dark selected chip, for every kind of chip
+      // (FilterChip does not use secondaryLabelStyle).
+      labelStyle: textTheme.bodyMedium?.copyWith(
         fontWeight: FontWeight.w500,
+        color: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : AppColors.text,
+        ),
       ),
       checkmarkColor: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
