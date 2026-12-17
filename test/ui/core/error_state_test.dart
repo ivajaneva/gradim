@@ -26,6 +26,26 @@ void main() {
     expect(retries, 1);
   });
 
+  testWidgets('a message of the screen replaces the default text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: ErrorState(
+            failure: Failure.notFound,
+            message: 'Work plan not found.',
+            onRetry: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Work plan not found.'), findsOneWidget);
+    expect(find.text('Something went wrong.'), findsNothing);
+  });
+
   test('each failure has a message', () {
     expect(
       failureMessage(Failure.noConnection),

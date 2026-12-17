@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../../core/result/failure.dart';
 import '../../core/result/result.dart';
 import '../../models/apartment.dart';
 import '../../models/contractor.dart';
 import '../../models/task_summary.dart';
+import '../core/app_card.dart';
+import '../core/empty_state.dart';
+import '../core/error_state.dart';
+import '../core/loading_state.dart';
+import '../core/screen_header.dart';
 import 'new_task_view_model.dart';
 
 class NewTaskScreen extends ConsumerStatefulWidget {
@@ -54,7 +60,6 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     final provider = newTaskViewModelProvider(widget.projectId);
     final state = ref.watch(provider);
     final vm = ref.read(provider.notifier);
-    final theme = Theme.of(context);
     final result = state.value;
     final form = result is Success<NewTaskState> ? result.value : null;
     final busy = form?.isSubmitting == true;
@@ -62,56 +67,41 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        backgroundColor: theme.colorScheme.surfaceContainerLow,
-        appBar: AppBar(
-          leading: busy ? const SizedBox.shrink() : const BackButton(),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('New task'),
-              if (widget.projectName?.isNotEmpty == true)
-                Text(
-                  widget.projectName!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
-                ),
-            ],
-          ),
+        // The back button stays, but does nothing while saving (PopScope).
+        appBar: ScreenHeader(
+          title: 'New task',
+          subtitle: widget.projectName?.isNotEmpty == true
+              ? widget.projectName
+              : null,
         ),
         body: SafeArea(
           top: false,
           child: state.isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const LoadingState()
               : form == null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _message(
-                          result is Failed<NewTaskState>
-                              ? result.failure
-                              : Failure.unknown,
-                          'load the task form',
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: vm.retry,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
+              ? _loadError(
+                  result is Failed<NewTaskState>
+                      ? result.failure
+                      : Failure.unknown,
+                  vm,
                 )
               : form.phases.isEmpty
-              ? const Center(
-                  child: Text('Activate a phase in Work plan first.'),
+              ? const EmptyState(
+                  title: 'No active phases.',
+                  icon: Icons.layers_outlined,
+                  message: 'Activate a phase in Work plan first.',
                 )
               : _form(form, vm),
         ),
       ),
     );
   }
+
+  Widget _loadError(Failure failure, NewTaskViewModel vm) => ErrorState(
+    failure: failure,
+    message: _message(failure, 'load the task form'),
+    onRetry: vm.retry,
+  );
 
   Widget _form(NewTaskState form, NewTaskViewModel vm) {
     final theme = Theme.of(context);
@@ -160,14 +150,17 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
             SegmentedButton<TaskScope>(
               expandedInsets: EdgeInsets.zero,
               showSelectedIcon: false,
+              // Grey track with the selected part white, as in the mockup.
               style: SegmentedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                selectedBackgroundColor: colors.primary,
-                selectedForegroundColor: colors.onPrimary,
-                backgroundColor: colors.surface,
-                side: BorderSide(color: colors.outlineVariant),
+                minimumSize: const Size(0, minTapSize),
+                backgroundColor: AppColors.border,
+                foregroundColor: AppColors.muted,
+                selectedBackgroundColor: AppColors.surface,
+                selectedForegroundColor: AppColors.text,
+                side: const BorderSide(color: AppColors.border, width: 3),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(controlRadius),
                 ),
               ),
               segments: const [
@@ -224,12 +217,7 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
             if (errors.contains(NewTaskField.roomType))
               Text('Select an available room type.', style: errorStyle),
             if (form.titlePreview.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -248,7 +236,7 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
               children: [
                 Expanded(
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(controlRadius),
                     onTap: () => _pickContractor(form, vm),
                     child: InputDecorator(
                       decoration: _field(
@@ -311,6 +299,7 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
+                    borderRadius: BorderRadius.circular(controlRadius),
                     onTap: () => _pickDate(vm, date),
                     child: InputDecorator(
                       decoration: _field(
@@ -343,7 +332,6 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
             else if (_saveError != null)
               Text(_saveError!, style: errorStyle),
             FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
               onPressed: busy ? null : () => _submit(vm, form),
               child: form.isSubmitting
                   ? const _Spinner()
@@ -444,17 +432,12 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
       }
     }
     final floors = form.floors.where((f) => byFloor.containsKey(f.id));
-    return Material(
-      color: theme.colorScheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Expanded(
@@ -474,13 +457,13 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
           if (floors.isEmpty)
             const ListTile(title: Text('No apartments available.')),
           for (final (index, floor) in floors.indexed) ...[
-            const Divider(height: 1),
+            const Divider(indent: 16, endIndent: 16),
             ExpansionTile(
               key: PageStorageKey(floor.id),
               initiallyExpanded: index == 0,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              minTileHeight: 48,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              minTileHeight: minTapSize,
               shape: const Border(),
               title: Row(
                 children: [
@@ -524,21 +507,14 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     String? error,
     Widget? suffix,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    // Colors and borders come from the theme.
     return InputDecoration(
       labelText: label,
       hintText: hint,
       errorText: error,
       errorMaxLines: 3,
       suffixIcon: suffix,
-      filled: true,
-      fillColor: colors.surface,
       floatingLabelBehavior: FloatingLabelBehavior.always,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colors.outlineVariant),
-      ),
     );
   }
 
@@ -648,7 +624,6 @@ class _ContractorSheetState extends State<_ContractorSheet> {
                 enabled: !_saving,
                 decoration: const InputDecoration(
                   labelText: 'Name or company name *',
-                  border: OutlineInputBorder(),
                 ),
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
@@ -656,10 +631,7 @@ class _ContractorSheetState extends State<_ContractorSheet> {
               ),
               TextField(
                 enabled: !_saving,
-                decoration: const InputDecoration(
-                  labelText: 'Phone number',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Phone number'),
                 keyboardType: TextInputType.phone,
                 onChanged: (value) => _phone = value,
               ),
@@ -713,6 +685,7 @@ Widget _chip(String label, bool selected, VoidCallback? onTap) => ChoiceChip(
   onSelected: onTap == null ? null : (_) => onTap(),
 );
 
+/// Small spinner inside a button while it saves.
 class _Spinner extends StatelessWidget {
   const _Spinner();
   @override

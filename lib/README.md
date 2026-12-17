@@ -121,7 +121,7 @@ Skupni gradniki v `ui/core/`:
 | `ProgressLine` | `progress_line.dart` | vrstica napredka z odstotkom (vrednost 0–1) |
 | `LoadingState` | `loading_state.dart` | nalaganje |
 | `EmptyState` | `empty_state.dart` | prazen seznam: ikona, naslov, besedilo |
-| `ErrorState` | `error_state.dart` | napaka: sporočilo za `Failure` (`failureMessage`) in gumb Retry |
+| `ErrorState` | `error_state.dart` | napaka: sporočilo za `Failure` (`failureMessage`) ali sporočilo zaslona (`message`) in gumb Retry |
 
 Nov gradnik dodamo v `ui/core/`, ko ga potrebujeta vsaj dva zaslona, in mu napišemo widget test v `test/ui/core/`.
 

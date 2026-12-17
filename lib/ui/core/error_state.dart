@@ -11,10 +11,19 @@ String failureMessage(Failure failure) => switch (failure) {
 
 /// Shown when loading failed: what went wrong and a Retry button.
 class ErrorState extends StatelessWidget {
-  const ErrorState({super.key, required this.failure, required this.onRetry});
+  const ErrorState({
+    super.key,
+    required this.failure,
+    required this.onRetry,
+    this.message,
+  });
 
   final Failure failure;
   final VoidCallback onRetry;
+
+  /// Text for this screen, e.g. "Work plan not found.". Without it the
+  /// text comes from [failureMessage].
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +34,7 @@ class ErrorState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              failureMessage(failure),
+              message ?? failureMessage(failure),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge,
             ),
