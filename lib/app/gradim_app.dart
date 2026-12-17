@@ -6,6 +6,7 @@ import '../core/result/result.dart';
 import '../ui/login/login_view_model.dart';
 import 'router.dart';
 import 'session.dart';
+import 'theme.dart';
 
 /// The app: theme and screens.
 class GradimApp extends ConsumerWidget {
@@ -25,10 +26,7 @@ class GradimApp extends ConsumerWidget {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'Gradim',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepOrange),
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(),
       routerConfig: ref.watch(routerProvider),
     );
   }
