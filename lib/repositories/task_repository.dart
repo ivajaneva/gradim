@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../app/session.dart';
 import '../core/result/result.dart';
 import '../models/new_task.dart';
+import '../models/task_detail.dart';
 import '../models/task_summary.dart';
 
 final taskRepositoryProvider = Provider<TaskRepository>((ref) {
@@ -16,6 +17,47 @@ class TaskRepository {
 
   final SupabaseClient _client;
   static const _pageSize = 1000;
+
+  Future<Result<TaskDetail>> fetchDetail(String taskId) {
+    return guard(() async {
+      final row = await _client
+          .from('task_overview')
+          .select()
+          .eq('task_id', taskId)
+          .single();
+      return TaskDetail.fromJson(row);
+    });
+  }
+
+  Future<Result<void>> updateStatus(String taskId, TaskStatus status) =>
+      _update(taskId, status);
+
+  Future<Result<void>> complete(String taskId, {String? note}) =>
+      _update(taskId, TaskStatus.completed, note: note, includeNote: true);
+
+  Future<Result<void>> _update(
+    String taskId,
+    TaskStatus status, {
+    String? note,
+    bool includeNote = false,
+  }) {
+    return guard(() async {
+      final value = switch (status) {
+        TaskStatus.notStarted => 'not_started',
+        TaskStatus.inProgress => 'in_progress',
+        TaskStatus.completed => 'completed',
+      };
+      final row = await _client
+          .from('task')
+          .update({'status': value, if (includeNote) 'completion_note': note})
+          .eq('id', taskId)
+          .select('id, status')
+          .single();
+      if (row['id'] != taskId || row['status'] != value) {
+        throw StateError('Could not confirm task status');
+      }
+    });
+  }
 
   Future<Result<String>> create(NewTask task) {
     return guard(

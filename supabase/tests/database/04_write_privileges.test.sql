@@ -47,8 +47,8 @@ select throws_ok(
     values ('10000000-0000-0000-0000-000000000001', 'New', 'house')$$,
   '42501', null, 'engineer1: cannot insert a project');
 select throws_ok(
-  $$update public.task set status = 'completed'$$,
-  '42501', null, 'engineer1: cannot update tasks');
+  $$update public.task set agreed_price = 100$$,
+  '42501', null, 'engineer1: cannot change agreed prices');
 select throws_ok(
   $$update public.project_phase set sort_order = sort_order + 1
     where project_id = '40000000-0000-0000-0000-000000000001'$$,

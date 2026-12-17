@@ -80,6 +80,12 @@ Potrditev uporabi nastavitve shrambe iz `config.jsonc`. Vprašanje se nanaša na
 lastnosti shrambe. Uvoz datotek lahko tudi ob zavrnitvi prepisa teh lastnosti
 prepiše fotografiji na njunih poteh.
 
+Po spremembi vtičnikov zaženi `flutter pub get` in aplikacijo znova zgradi.
+Za preizkus galerije na emulatorju najprej dodaj sliko v napravo.
+Na zaslonu 06 preveri takojšnje nalaganje in prikaz fotografije. Na zaslonu
+07 preveri, da odstranitev predogleda ne ustvari zapisa v `photo`.
+Kamero, dovoljenja in odpiranje telefonske aplikacije preveri tudi na telefonu.
+
 ## Testni računi
 
 Vsi računi uporabljajo geslo **`Gradim123!`**.
@@ -115,6 +121,7 @@ ne glede na to, kdaj izvedeš `db reset`.
 | Zlatibor Family House | faza 4 (Krovska dela), po planu | 10 nalog, nobena ne zamuja, 1 napaka |
 
 - 20 izvajalcev po seznamu inženirja naročnika. Vsak ima vsaj eno nalogo.
+- Vseh 40 zaključenih nalog ima čas nastanka in zaključka, pet pa tudi opombo ob zaključku.
 - Naloge imajo vse tri obsege (stavba, nadstropje, stanovanja), vse tri statuse,
   dogovorjeno ceno in rok. Faze imajo načrtovane in dejanske datume.
 - Napake imajo vse štiri statuse in stopnje resnosti ter zgodovino sprememb
@@ -200,10 +207,32 @@ v `.vscode/launch.json`.
 | Okolje za zagon aplikacije | `SUPABASE_URL` |
 |---|---|
 | Emulator Android | `http://10.0.2.2:54321` |
-| Fizični telefon | `http://<computer IP>:54321` |
+| Telefon Android prek USB z `adb reverse` | `http://127.0.0.1:54321` |
+| Fizični telefon prek Wi-Fi | `http://<computer IP>:54321` |
 
-Pri uporabi fizičnega telefona morata biti telefon in računalnik povezana
-v isto omrežje Wi-Fi.
+### Android prek USB
+
+V možnostih za razvijalce vključi razhroščevanje prek USB, priključi telefon
+in na njem potrdi dostop računalnika. Orodje `adb` je del Android SDK
+Platform-Tools. V `env/local.json` nastavi naslov iz tabele za USB.
+V spodnjih ukazih zamenjaj `SERIAL` z oznako naprave iz `adb devices`.
+
+```bash
+adb devices
+adb -s SERIAL reverse tcp:54321 tcp:54321
+adb -s SERIAL reverse --list
+flutter run -d SERIAL --dart-define-from-file=env/local.json
+```
+
+Preusmeritev poveže vrata 54321 na telefonu z lokalnim Supabase na
+računalniku. Skupno omrežje Wi-Fi ni potrebno. Po ponovni priključitvi
+preveri preusmeritev in jo po potrebi znova nastavi. Po koncu preizkusa jo
+odstrani z `adb -s SERIAL reverse --remove tcp:54321`. Datoteke
+`env/local.json` ne dodajaj v Git.
+
+### Povezava prek Wi-Fi
+
+Telefon in računalnik poveži v isto omrežje Wi-Fi.
 
 1. Poišči naslov IP računalnika. V sistemu Windows zaženi `ipconfig` in uporabi naslov IPv4 vmesnika **Wi-Fi / WLAN**. V sistemu macOS zaženi `ipconfig getifaddr en0`. Prezri navidezne vmesnike (VirtualBox, WSL, Hyper-V), ki imajo prav tako naslov IP.
 2. Spodnji naslov odpri v **brskalniku na telefonu**. V emulatorju uporabi `10.0.2.2`.

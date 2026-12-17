@@ -7,11 +7,15 @@ import 'package:gradim/app/router.dart';
 import 'package:gradim/core/result/failure.dart';
 import 'package:gradim/core/result/result.dart';
 import 'package:gradim/models/project_phase.dart';
+import 'package:gradim/models/project_summary.dart';
 import 'package:gradim/models/room_type.dart';
+import 'package:gradim/models/task_detail.dart';
+import 'package:gradim/models/task_summary.dart';
 import 'package:gradim/repositories/auth_repository.dart';
 import 'package:gradim/repositories/building_repository.dart';
 import 'package:gradim/repositories/contractor_repository.dart';
 import 'package:gradim/repositories/phase_repository.dart';
+import 'package:gradim/repositories/photo_repository.dart';
 import 'package:gradim/repositories/project_repository.dart';
 import 'package:gradim/repositories/room_type_repository.dart';
 import 'package:gradim/repositories/task_repository.dart';
@@ -19,12 +23,16 @@ import 'package:gradim/ui/coming_soon/coming_soon_screen.dart';
 import 'package:gradim/ui/login/login_screen.dart';
 import 'package:gradim/ui/new_task/new_task_screen.dart';
 import 'package:gradim/ui/projects/projects_screen.dart';
+import 'package:gradim/ui/task_completion/task_completion_screen.dart';
+import 'package:gradim/ui/task_details/task_details_screen.dart';
 import 'package:gradim/ui/work_plan/work_plan_screen.dart';
+import 'package:gradim/ui/work_plan/work_plan_view_model.dart';
 
 import '../fakes/fake_auth_repository.dart';
 import '../fakes/fake_building_repository.dart';
 import '../fakes/fake_contractor_repository.dart';
 import '../fakes/fake_phase_repository.dart';
+import '../fakes/fake_photo_repository.dart';
 import '../fakes/fake_project_repository.dart';
 import '../fakes/fake_task_repository.dart';
 
@@ -39,20 +47,23 @@ Widget _appWith(
   FakeAuthRepository auth, {
   FakePhaseRepository? phases,
   FakeTaskRepository? tasks,
+  FakeProjectRepository? projects,
 }) {
   return ProviderScope(
     overrides: [
       authRepositoryProvider.overrideWithValue(auth),
       roomTypeRepositoryProvider.overrideWithValue(_FakeRoomTypeRepository()),
       projectRepositoryProvider.overrideWithValue(
-        FakeProjectRepository([
-          Success([liman]),
-        ]),
+        projects ??
+            FakeProjectRepository([
+              Success([liman]),
+            ]),
       ),
       phaseRepositoryProvider.overrideWithValue(
         phases ?? FakePhaseRepository(),
       ),
       taskRepositoryProvider.overrideWithValue(tasks ?? FakeTaskRepository()),
+      photoRepositoryProvider.overrideWithValue(FakePhotoRepository()),
       buildingRepositoryProvider.overrideWithValue(FakeBuildingRepository()),
       contractorRepositoryProvider.overrideWithValue(
         FakeContractorRepository(),
@@ -86,6 +97,216 @@ ProviderContainer _container(WidgetTester tester) {
 }
 
 void main() {
+  group('task navigation', () {
+    const project = 'liman';
+    const task = 'task-b';
+    const title = 'Entire building – Excavation';
+    late FakeTaskRepository tasks;
+    late FakePhaseRepository phases;
+
+    void setStatus(TaskStatus status) {
+      final summary = TaskSummary(
+        taskId: task,
+        projectId: project,
+        projectPhaseId: 'phase-a',
+        phaseName: 'Foundations',
+        scope: TaskScope.building,
+        activity: 'Excavation',
+        status: status,
+        title: title,
+        isOverdue: false,
+        apartmentLabels: const [],
+      );
+      tasks.projects[project] = Success([summary]);
+      tasks.details[task] = Success(
+        TaskDetail(summary: summary, createdAt: DateTime.utc(2026)),
+      );
+    }
+
+    setUp(() {
+      tasks = FakeTaskRepository();
+      phases = FakePhaseRepository();
+      phases.projects[project] = const Success([
+        ProjectPhase(
+          id: 'phase-a',
+          projectId: project,
+          phaseId: 'catalogue-a',
+          name: 'Foundations',
+          sortOrder: 1,
+          isActive: true,
+        ),
+      ]);
+      setStatus(TaskStatus.notStarted);
+    });
+
+    Future<void> open(
+      WidgetTester tester,
+      String path, {
+      FakeProjectRepository? projects,
+    }) async {
+      await tester.pumpWidget(
+        _appWith(
+          FakeAuthRepository(signedInAs: 'director-id'),
+          phases: phases,
+          tasks: tasks,
+          projects: projects,
+        ),
+      );
+      await tester.pumpAndSettle();
+      _container(tester).read(routerProvider).go(path, extra: 'Liman 4');
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      '04 → 06 → 07 refreshes status, phase count and the original project',
+      (tester) async {
+        final summaries = <Result<List<ProjectSummary>>>[
+          Success([liman]),
+        ];
+        await open(
+          tester,
+          AppRoutes.workPlan(project),
+          projects: FakeProjectRepository(summaries),
+        );
+        expect(find.text('0/1'), findsOneWidget);
+        await tap(tester, title);
+        final screen = tester.widget<TaskDetailsScreen>(
+          find.byType(TaskDetailsScreen),
+        );
+        expect((screen.projectId, screen.taskId), (project, task));
+        expect(find.byType(NavigationBar), findsOneWidget);
+        await _openTab(tester, 'Calendar');
+        await _openTab(tester, 'Projects');
+        expect(find.byType(TaskDetailsScreen), findsOneWidget);
+        setStatus(TaskStatus.inProgress);
+        await tap(tester, 'Start');
+        expect(find.text('In progress'), findsOneWidget);
+        // Offstage tabs can pause Riverpod listeners until the page is visible.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkPlanScreen), findsOneWidget);
+        final plan =
+            _container(tester)
+                    .read(workPlanViewModelProvider(project))
+                    .requireValue
+                as Success<WorkPlanState>;
+        expect(
+          plan.value.activePhases.single.tasks.single.status,
+          TaskStatus.inProgress,
+        );
+        await tap(tester, title);
+        await tap(tester, 'Mark complete');
+        final form = tester.widget<TaskCompletionScreen>(
+          find.byType(TaskCompletionScreen),
+        );
+        expect((form.projectId, form.taskId), (project, task));
+        expect(find.byType(NavigationBar), findsNothing);
+        summaries[0] = Success([
+          ProjectSummary.fromJson(const {
+            'project_id': project,
+            'name': 'Liman 4',
+            'type': 'residential_building',
+            'total_tasks': 4,
+            'completed_tasks': 2,
+            'in_progress_tasks': 2,
+            'not_started_tasks': 0,
+            'overdue_tasks': 0,
+            'days_late': 0,
+            'engineer_count': 1,
+            'phases_in_progress': ['Tiling'],
+            'floor_count': 5,
+            'apartment_count': 24,
+          }),
+        ]);
+        setStatus(TaskStatus.completed);
+        await tap(tester, 'Yes');
+        expect(find.byType(TaskDetailsScreen), findsOneWidget);
+        expect(find.text('Completed'), findsOneWidget);
+        expect(find.text('Mark complete'), findsNothing);
+        expect(tasks.updates, [
+          (task, TaskStatus.inProgress, null),
+          (task, TaskStatus.completed, null),
+        ]);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('1/1'), findsOneWidget);
+        expect(
+          tester
+              .widget<WorkPlanScreen>(find.byType(WorkPlanScreen))
+              .projectName,
+          'Liman 4',
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('50%'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'defect actions stay on the current screen without completing the task',
+      (tester) async {
+        await open(tester, AppRoutes.taskDetails(project, task));
+        await tap(tester, 'Report defect');
+        expect(
+          find.text('Defect reporting is not available yet.'),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tap(tester, 'Mark complete');
+        await tap(tester, 'Have comments');
+        expect(find.byType(TaskCompletionScreen), findsOneWidget);
+        expect(
+          find.text('Defect reporting is not available yet.'),
+          findsOneWidget,
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Not started'), findsOneWidget);
+        expect(tasks.updates, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'a direct completion link stays open on failure and returns after retry',
+      (tester) async {
+        await open(tester, AppRoutes.taskCompletion(project, task));
+        tasks.updateResult = const Failed(Failure.noConnection);
+        await tap(tester, 'Yes');
+        expect(find.byType(TaskCompletionScreen), findsOneWidget);
+        expect(find.textContaining('Tap Yes to retry'), findsOneWidget);
+        tasks.updateResult = const Success(null);
+        setStatus(TaskStatus.completed);
+        await tap(tester, 'Yes');
+        expect(find.byType(TaskDetailsScreen), findsOneWidget);
+        expect(find.text('Completed'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('1/1'), findsOneWidget);
+      },
+    );
+
+    testWidgets('direct completion link rejects a mismatched project', (
+      tester,
+    ) async {
+      await open(tester, AppRoutes.taskCompletion('other', task));
+      expect(find.text('Task not found.'), findsOneWidget);
+      expect(find.text('Yes'), findsNothing);
+      expect(find.text(title), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetailsScreen), findsOneWidget);
+      expect(find.text('Task not found.'), findsOneWidget);
+      expect(find.text('Start'), findsNothing);
+    });
+  });
+
   testWidgets('not signed in: the sign-in screen is shown', (tester) async {
     await tester.pumpWidget(_appWith(FakeAuthRepository()));
     await tester.pumpAndSettle();
@@ -275,10 +496,7 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(ComingSoonScreen, skipOffstage: false), findsNothing);
-      expect(
-        find.text('Project overview', skipOffstage: false),
-        findsNothing,
-      );
+      expect(find.text('Project overview', skipOffstage: false), findsNothing);
 
       await _signIn(tester);
 

@@ -287,13 +287,26 @@ insert into seed_task values
 
 insert into public.task (
   id, project_phase_id, scope, floor_id, room_type_id, contractor_id,
-  activity, status, due_date, agreed_price
+  activity, status, due_date, agreed_price, created_at, completed_at, completion_note
 )
 select
   ('70000000-0000-0000-0000-' || lpad(t.n::text, 12, '0'))::uuid,
   pp.id, t.scope, f.id, rt.id,
   ('60000000-0000-0000-0000-' || lpad(t.contractor_no::text, 12, '0'))::uuid,
-  t.activity, t.status, current_date + t.due, t.price
+  t.activity, t.status, current_date + t.due, t.price,
+  -- Illustrative history for completed work only, within the phase timeline.
+  case when t.status = 'completed'
+    then greatest(pp.started_on, current_date + t.due - 7) + time '08:00'
+    else now() end,
+  case when t.status = 'completed'
+    then current_date + t.due - (t.n % 2) + time '16:00' end,
+  case t.n
+    when 104 then 'Foundation concrete poured and inspected.'
+    when 119 then 'Wiring checked before plastering.'
+    when 129 then 'Final coat inspected on the first floor.'
+    when 133 then 'Bathroom tiling inspected in apartments 1–12.'
+    when 207 then 'Roof structure inspected and approved.'
+  end
 from seed_task as t
 join public.project_phase as pp
   on pp.project_id = t.project_id
