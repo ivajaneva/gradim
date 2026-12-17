@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../../core/result/failure.dart';
 import '../../core/result/result.dart';
 import '../../models/task_summary.dart';
+import '../core/app_card.dart';
+import '../core/empty_state.dart';
+import '../core/error_state.dart';
+import '../core/loading_state.dart';
+import '../core/screen_header.dart';
 import 'work_plan_view_model.dart';
 
 class WorkPlanScreen extends ConsumerWidget {
@@ -35,20 +41,14 @@ class WorkPlanScreen extends ConsumerWidget {
     ].join(' · ');
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Work plan'),
-            if (subtitle.isNotEmpty)
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
+      appBar: ScreenHeader(
+        title: 'Work plan',
+        subtitle: subtitle.isEmpty ? null : subtitle,
         actions: [
-          IconButton(
+          // Round orange button, as in the mockup.
+          IconButton.filled(
             tooltip: 'Add task',
-            icon: const Icon(Icons.add_circle),
-            color: Theme.of(context).colorScheme.primary,
+            icon: const Icon(Icons.add),
             onPressed: onAddTask == null
                 ? null
                 : () async {
@@ -61,6 +61,8 @@ class WorkPlanScreen extends ConsumerWidget {
           ),
           PopupMenuButton<String>(
             tooltip: 'More options',
+            style: headerButtonStyle,
+            icon: const Icon(Icons.more_horiz),
             enabled: plan != null && !state.isLoading,
             onSelected: (value) {
               if (value == 'manage_phases') {
@@ -85,9 +87,9 @@ class WorkPlanScreen extends ConsumerWidget {
         ],
       ),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LoadingState(),
         error: (_, _) =>
-            _Message('Something went wrong.', onRetry: viewModel.reload),
+            ErrorState(failure: Failure.unknown, onRetry: viewModel.reload),
         data: (result) => switch (result) {
           Success(:final value) => _PhaseList(
             value,
@@ -101,8 +103,9 @@ class WorkPlanScreen extends ConsumerWidget {
                     }
                   },
           ),
-          Failed(:final failure) => _Message(
-            _messageFor(failure),
+          Failed(:final failure) => ErrorState(
+            failure: failure,
+            message: _messageFor(failure),
             onRetry: viewModel.reload,
           ),
         },
@@ -307,13 +310,17 @@ class _PhaseList extends StatelessWidget {
   Widget build(BuildContext context) {
     final phases = plan.activePhases;
     if (phases.isEmpty) {
-      return const _Message('No active phases.');
+      return const EmptyState(
+        title: 'No active phases.',
+        icon: Icons.layers_outlined,
+        message: 'Turn phases on in the menu, under Manage phases.',
+      );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       itemCount: phases.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 6),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final group = phases[index];
 
@@ -333,14 +340,12 @@ class _PhaseSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Card(
-      elevation: 0.5,
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: ExpansionTile(
         key: PageStorageKey(group.phase.id),
         initiallyExpanded: group.completedCount < group.totalCount,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         minTileHeight: kMinInteractiveDimension,
         shape: const Border(),
         title: Row(
@@ -354,19 +359,13 @@ class _PhaseSection extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               '${group.completedCount}/${group.totalCount}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall,
             ),
           ],
         ),
         children: [
           for (var i = 0; i < group.tasks.length; i++) ...[
-            Divider(
-              height: 1,
-              thickness: 0.5,
-              color: theme.colorScheme.outlineVariant,
-            ),
+            const Divider(indent: 16, endIndent: 16),
             _TaskTile(
               task: group.tasks[i],
               onTap: onOpenTask == null
@@ -393,25 +392,22 @@ class _TaskTile extends StatelessWidget {
     final theme = Theme.of(context);
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      minTileHeight: kMinInteractiveDimension,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: minTapSize,
       minVerticalPadding: 6,
       minLeadingWidth: 16,
       horizontalTitleGap: 10,
       leading: _TaskStatusIndicator(task.status),
-      title: Text(
-        task.title,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: task.contractorName == null ? null : Text(task.contractorName!),
+      title: Text(task.title, style: theme.textTheme.titleSmall),
+      subtitle: task.contractorName == null
+          ? null
+          : Text(task.contractorName!, style: theme.textTheme.bodySmall),
       trailing: task.agreedPrice == null
           ? null
           : Text(
               _formatPrice(task.agreedPrice!),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
             ),
       onTap: onTap,
@@ -426,16 +422,18 @@ class _TaskStatusIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     final (icon, color, label) = switch (status) {
       TaskStatus.notStarted => (
         Icons.circle_outlined,
-        colors.outline,
+        AppColors.inactive,
         'Not started',
       ),
-      TaskStatus.inProgress => (Icons.contrast, colors.primary, 'In progress'),
-      TaskStatus.completed => (Icons.circle, Colors.green, 'Completed'),
+      TaskStatus.inProgress => (
+        Icons.contrast,
+        AppColors.orange,
+        'In progress',
+      ),
+      TaskStatus.completed => (Icons.circle, AppColors.green, 'Completed'),
     };
 
     return Tooltip(
@@ -461,29 +459,3 @@ String _messageFor(Failure failure) => switch (failure) {
   Failure.notFound => 'Work plan not found.',
   _ => 'Something went wrong.',
 };
-
-class _Message extends StatelessWidget {
-  const _Message(this.text, {this.onRetry});
-
-  final String text;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 16),
-              FilledButton(onPressed: onRetry, child: const Text('Retry')),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
