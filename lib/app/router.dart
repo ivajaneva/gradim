@@ -1,15 +1,17 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/result/failure.dart';
 import '../core/result/result.dart';
 import '../models/profile.dart';
+import '../ui/coming_soon/coming_soon_screen.dart';
 import '../ui/login/login_screen.dart';
 import '../ui/new_task/new_task_screen.dart';
 import '../ui/projects/projects_screen.dart';
 import '../ui/room_types/room_types_screen.dart';
 import '../ui/work_plan/work_plan_screen.dart';
+import 'app_shell.dart';
 import 'session.dart';
 
 /// Paths of all screens, so they are written in one place only.
@@ -17,7 +19,14 @@ class AppRoutes {
   const AppRoutes._();
 
   static const login = '/login';
+
+  // First screen of each tab.
   static const projects = '/projects';
+  static const calendar = '/calendar';
+  static const defects = '/defects';
+  static const material = '/material';
+  static const contractors = '/contractors';
+
   static const roomTypes = '/projects/room-types';
 
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
@@ -29,6 +38,9 @@ class AppRoutes {
 /// Not signed in: only the sign-in screen. Signed in: the sign-in screen
 /// is left as soon as the profile is loaded. A redirect replaces the whole
 /// navigation stack, so Back after a sign-out shows no data.
+///
+/// Screens of a signed-in user are in the tabs of the bottom navigation
+/// ([AppShell]). Each tab keeps its own stack while another tab is open.
 final routerProvider = Provider<GoRouter>((ref) {
   // Tells the router to run redirect again; the router itself is created
   // only once, so the navigation state is kept.
@@ -36,7 +48,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(currentUserIdProvider, (_, _) => refresh.value++);
   ref.listen(currentProfileProvider, (_, _) => refresh.value++);
 
+  // Navigator above the bottom navigation. A route with
+  // `parentNavigatorKey: rootNavigatorKey` covers the whole screen, without
+  // the tabs (forms such as a new task).
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.projects,
     refreshListenable: refresh,
     redirect: (context, state) {
@@ -54,36 +72,54 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.projects,
-        builder: (context, state) => const ProjectsScreen(),
-        routes: [
-          GoRoute(
-            path: 'room-types',
-            builder: (context, state) => const RoomTypesScreen(),
-          ),
-          GoRoute(
-            path: ':id/work-plan',
-            builder: (context, state) => WorkPlanScreen(
-              projectId: state.pathParameters['id']!,
-              projectName: state.extra is String ? state.extra as String : null,
-              onAddTask: () => context.push<bool>(
-                AppRoutes.newTask(state.pathParameters['id']!),
-                extra: state.extra,
-              ),
-            ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => AppShell(navigationShell),
+        // One branch per tab, in the order of AppTab.
+        branches: [
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'new-task',
-                builder: (context, state) => NewTaskScreen(
-                  projectId: state.pathParameters['id']!,
-                  projectName: state.extra is String
-                      ? state.extra as String
-                      : null,
-                ),
+                path: AppRoutes.projects,
+                builder: (context, state) => const ProjectsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'room-types',
+                    builder: (context, state) => const RoomTypesScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id/work-plan',
+                    builder: (context, state) => WorkPlanScreen(
+                      projectId: state.pathParameters['id']!,
+                      projectName: state.extra is String
+                          ? state.extra as String
+                          : null,
+                      onAddTask: () => context.push<bool>(
+                        AppRoutes.newTask(state.pathParameters['id']!),
+                        extra: state.extra,
+                      ),
+                    ),
+                    routes: [
+                      // A form covers the whole screen, without the tabs.
+                      GoRoute(
+                        path: 'new-task',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) => NewTaskScreen(
+                          projectId: state.pathParameters['id']!,
+                          projectName: state.extra is String
+                              ? state.extra as String
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
+          _comingSoonBranch(AppRoutes.calendar, AppTab.calendar),
+          _comingSoonBranch(AppRoutes.defects, AppTab.defects),
+          _comingSoonBranch(AppRoutes.material, AppTab.material),
+          _comingSoonBranch(AppRoutes.contractors, AppTab.contractors),
         ],
       ),
     ],
@@ -95,6 +131,19 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// A tab whose screens are not built yet.
+StatefulShellBranch _comingSoonBranch(String path, AppTab tab) {
+  return StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: path,
+        builder: (context, state) =>
+            ComingSoonScreen(title: tab.label, icon: tab.icon),
+      ),
+    ],
+  );
+}
 
 /// True when the profile is loaded, or failed for a reason the Projects
 /// screen can retry. An account without a profile stays on the sign-in

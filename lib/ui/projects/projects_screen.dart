@@ -6,6 +6,10 @@ import '../../app/router.dart';
 import '../../core/result/failure.dart';
 import '../../core/result/result.dart';
 import '../../models/profile.dart';
+import '../core/app_card.dart';
+import '../core/error_state.dart';
+import '../core/loading_state.dart';
+import '../core/screen_header.dart';
 import 'projects_view_model.dart';
 
 /// First screen after sign-in. Temporary: the project list comes in #9.
@@ -18,11 +22,13 @@ class ProjectsScreen extends ConsumerWidget {
     final viewModel = ref.read(projectsViewModelProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Projects'),
+      appBar: ScreenHeader(
+        title: 'Projects',
         actions: [
           PopupMenuButton<void>(
             tooltip: 'Menu',
+            style: headerButtonStyle,
+            icon: const Icon(Icons.more_horiz),
             itemBuilder: (_) => [
               PopupMenuItem(
                 onTap: viewModel.signOut,
@@ -35,26 +41,17 @@ class ProjectsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: state.when(
-            loading: () => const CircularProgressIndicator(),
-            error: (_, _) => _Retry(
-              'Something went wrong.',
-              onRetry: viewModel.reload,
-            ),
-            data: (result) => switch (result) {
-              Success(:final value) => _Greeting(value),
-              Failed(:final failure) => _Retry(
-                  failure == Failure.noConnection
-                      ? 'No connection to the server.'
-                      : 'Something went wrong.',
-                  onRetry: viewModel.reload,
-                ),
-            },
+      body: state.when(
+        loading: () => const LoadingState(),
+        error: (_, _) =>
+            ErrorState(failure: Failure.unknown, onRetry: viewModel.reload),
+        data: (result) => switch (result) {
+          Success(:final value) => _Greeting(value),
+          Failed(:final failure) => ErrorState(
+            failure: failure,
+            onRetry: viewModel.reload,
           ),
-        ),
+        },
       ),
     );
   }
@@ -67,40 +64,28 @@ class _Greeting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final textTheme = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
-        Text(
-          'Hello, ${profile.fullName}',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall,
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Hello, ${profile.fullName}', style: textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                profile.isDirector ? 'Director' : 'Engineer',
+                style: textTheme.bodySmall,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(profile.isDirector ? 'Director' : 'Engineer'),
-        const SizedBox(height: 32),
-        FilledButton(
+        const SizedBox(height: 16),
+        OutlinedButton(
           onPressed: () => context.push(AppRoutes.roomTypes),
           child: const Text('Room types'),
         ),
-      ],
-    );
-  }
-}
-
-class _Retry extends StatelessWidget {
-  const _Retry(this.text, {required this.onRetry});
-
-  final String text;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(text, textAlign: TextAlign.center),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: onRetry, child: const Text('Retry')),
       ],
     );
   }

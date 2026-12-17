@@ -522,7 +522,7 @@ void main() {
     expect(find.text('2 tasks'), findsOneWidget);
 
     final addButton = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.add_circle),
+      find.widgetWithIcon(IconButton, Icons.add),
     );
 
     expect(addButton.onPressed, isNull);
