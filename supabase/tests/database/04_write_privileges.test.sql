@@ -13,7 +13,7 @@ select is(
     order by 1
   ),
   '{}'::text[],
-  'authenticated has no write privilege on any public table'
+  'authenticated has no table-wide write privileges'
 );
 
 select is(
@@ -50,9 +50,9 @@ select throws_ok(
   $$update public.task set status = 'completed'$$,
   '42501', null, 'engineer1: cannot update tasks');
 select throws_ok(
-  $$update public.project_phase set is_active = false
+  $$update public.project_phase set sort_order = sort_order + 1
     where project_id = '40000000-0000-0000-0000-000000000001'$$,
-  '42501', null, 'engineer1: cannot switch phases off yet (#22)');
+  '42501', null, 'engineer1: cannot change the project phase sort order');
 select throws_ok(
   $$delete from public.project_member$$,
   '42501', null, 'engineer1: cannot delete project members');
@@ -62,8 +62,9 @@ select throws_ok(
   $$update public.project set name = 'Renamed'$$,
   '42501', null, 'director: cannot update projects yet');
 select throws_ok(
-  $$insert into public.contractor (name) values ('New contractor')$$,
-  '42501', null, 'director: cannot insert contractors yet (#23)');
+  $$insert into public.contractor (name, company_id)
+    values ('New contractor', '10000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'director: cannot override the contractor company (#23)');
 
 reset role;
 select * from finish();
