@@ -52,6 +52,23 @@ ustvarimo v Supabase.
 - Napačno geslo in manjkajoča povezava prikažeta različni sporočili
   (`Failure.invalidCredentials`, `Failure.noConnection`).
 
+## Tema in navigacija
+
+Aplikacija sledi mockupom: oranžna `#f26a1b`, temna `#1f2430`, bele zaobljene
+kartice na sivem ozadju in pisava Inter, ki je priložena aplikaciji, zato
+deluje tudi brez interneta. Tema je v `lib/app/theme.dart`, skupni gradniki
+(kartica, značka statusa, vrstica napredka, glava zaslona, nalaganje, prazno
+stanje in napaka) pa v `lib/ui/core/`. Vse, kar se tapne, je veliko vsaj
+48 dp, ker se aplikacija uporablja na gradbišču.
+
+Po prijavi so zasloni v petih zavihkih spodnje navigacije:
+*Projekti · Koledar · Napake · Material · Izvajalci*. Vsak zavihek ima svoj
+sklad zaslonov (`StatefulShellRoute.indexedStack` iz `go_router`), zato
+preklop zavihka ne zapre odprtega zaslona. Podzasloni v zavihku (npr. pregled
+projekta) obdržijo spodnjo navigacijo, obrazci pa prekrijejo cel zaslon.
+Zaslon za prijavo je zunaj zavihkov, zato odjava odstrani vse zavihke in
+njihove podatke. Kako dodaš zaslon v zavihek: `lib/README.md`.
+
 ## Pravice dostopa
 
 Dostop do podatkov uveljavlja podatkovna baza s pravili RLS (row level

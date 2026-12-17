@@ -5,10 +5,12 @@ Aplikacija sledi [uradnemu vodiču za arhitekturo Flutter aplikacij](https://doc
 ```
 lib/
 ├── main.dart            zagon: konfiguracija, Supabase, ProviderScope
-├── app/                 aplikacija kot celota: tema, usmerjanje (router), sporočilo o manjkajoči konfiguraciji
+├── app/                 aplikacija kot celota: tema (theme.dart), usmerjanje (router.dart),
+│                        spodnja navigacija (app_shell.dart), sporočilo o manjkajoči konfiguraciji
 ├── core/                skupna infrastruktura brez zaslonov: konfiguracija, Supabase, Result/Failure
 ├── models/              podatkovni modeli (en razred = ena vrstica tabele)
 ├── repositories/        edini dostop do baze, en repozitorij na tip podatkov
+├── ui/core/             skupni gradniki zaslonov (kartica, značka, napredek, stanja, glava)
 └── ui/<zaslon>/         zaslon in njegov ViewModel
 ```
 
@@ -21,7 +23,7 @@ Primer celotne funkcionalnosti je **tipi prostorov** (`room_types`).
 | 1 | `models/<ime>.dart` | ena vrstica tabele, `fromJson` | `room_type.dart` → `RoomType` |
 | 2 | `repositories/<ime>_repository.dart` | branje in pisanje v bazo, vrača `Result` | `room_type_repository.dart` |
 | 3 | `ui/<zaslon>/<zaslon>_view_model.dart` | stanje zaslona in akcije (`reload`, `save` …) | `room_types_view_model.dart` |
-| 4 | `ui/<zaslon>/<zaslon>_screen.dart` | samo izris, brez logike in brez baze | `room_types_screen.dart` |
+| 4 | `ui/<zaslon>/<zaslon>_screen.dart` | samo izris iz skupnih gradnikov, brez logike in brez baze | `room_types_screen.dart` |
 | 5 | `test/ui/<zaslon>/<zaslon>_screen_test.dart` | widget test z lažnim repozitorijem | `room_types_screen_test.dart` |
 
 Če model ali repozitorij že obstaja, ga ne ustvarjamo znova – repozitoriju dodamo metodo. Nov je samo ViewModel + zaslon.
@@ -31,8 +33,8 @@ Postopek:
 1. Model (če ga še ni).
 2. Repozitorij ali nova metoda v obstoječem.
 3. ViewModel – kopiraj `room_types_view_model.dart`.
-4. Zaslon – kopiraj `room_types_screen.dart` (stanja nalaganje / podatki / napaka + Retry ostanejo).
-5. Pot v `app/router.dart`: konstanta v `AppRoutes` + `GoRoute` (pod `/projects`, glej [Seja in prijava](#seja-in-prijava)).
+4. Zaslon – kopiraj `room_types_screen.dart`: `ScreenHeader`, `LoadingState`, `ErrorState` (z Retry), `EmptyState` in podatki v `AppCard` (glej [Tema in skupni gradniki](#tema-in-skupni-gradniki)).
+5. Pot v `app/router.dart`: konstanta v `AppRoutes` + `GoRoute` v pravem zavihku (glej [Zaslon v zavihku](#zaslon-v-zavihku)).
 6. Test – kopiraj `room_types_screen_test.dart`.
 7. `flutter analyze` in `flutter test`.
 
@@ -43,7 +45,9 @@ Postopek:
 | Kako je videti vrstica tabele? | model |
 | Branje ali pisanje v bazo? | repozitorij |
 | Kaj prikaže zaslon, kaj se zgodi ob kliku? | ViewModel |
-| Kako je videti (gumbi, seznami, barve)? | zaslon |
+| Kako je videti (gumbi, seznami)? | zaslon, iz skupnih gradnikov |
+| Barve, pisava, velikosti? | `app/theme.dart` |
+| Gradnik, ki ga uporablja več zaslonov? | `ui/core/` |
 | Nekaj, kar uporabljajo vsi (Result, konfiguracija)? | `core/` |
 
 Zaslon brez podatkov in brez akcij (npr. začetni zaslon) ViewModela ne potrebuje.
@@ -94,14 +98,49 @@ Pravila:
 - Neprijavljen → `/login`. Prijavljen → `/projects`, ko se profil naloži.
   Preusmeritev zamenja celoten sklad zaslonov, zato gumb Nazaj po odjavi ne
   prikaže nobenih podatkov.
-- Nove zaslone dodajaj pod `/projects` (ali drugo pot za prijavljene), ne poleg `/login`.
+- Nove zaslone dodajaj v zavihke (glej [Zaslon v zavihku](#zaslon-v-zavihku)), ne poleg `/login`.
 - Račun brez vrstice v `profile` se odjavi s sporočilom (`GradimApp`).
 - Preverjanje vloge v UI: `profile.isDirector` iz `currentProfileProvider`.
   Ista pravila v bazi uveljavlja RLS.
 
+## Tema in skupni gradniki
+
+Videz je po mockupih (`dokumentacija/mockupi/izvor/style.css`): oranžna `#f26a1b`, temna `#1f2430`, bele zaobljene kartice na sivem ozadju `#f3f4f6`, pisava Inter (v `assets/fonts/inter/`, deluje brez interneta).
+
+- `app/theme.dart`: `buildAppTheme()` (tema za `MaterialApp`), barve v `AppColors`, `minTapSize` (48 dp).
+- Na zaslonu ne pišemo barv in velikosti pisave na roko: vzamemo jih iz teme (`Theme.of(context).textTheme`, `colorScheme`) ali iz `AppColors`. Gumbi (`FilledButton`, `OutlinedButton`) in polja so že oblikovani v temi.
+- Vse, kar se tapne, je veliko vsaj 48 dp – aplikacija se uporablja na gradbišču, tudi z rokavicami.
+
+Skupni gradniki v `ui/core/`:
+
+| Gradnik | Datoteka | Uporaba |
+|---|---|---|
+| `ScreenHeader` | `screen_header.dart` | glava zaslona (`Scaffold.appBar`): naslov, podnaslov, okrogel gumb Nazaj (samo če je kam nazaj), akcije desno z `headerButtonStyle` |
+| `AppCard` | `app_card.dart` | bela zaobljena kartica, z `onTap` jo lahko tapneš |
+| `StatusBadge` | `status_badge.dart` | značka statusa, barva z `BadgeTone` (npr. zamuja = `red`, po planu = `green`, v teku = `orange`) |
+| `ProgressLine` | `progress_line.dart` | vrstica napredka z odstotkom (vrednost 0–1) |
+| `LoadingState` | `loading_state.dart` | nalaganje |
+| `EmptyState` | `empty_state.dart` | prazen seznam: ikona, naslov, besedilo |
+| `ErrorState` | `error_state.dart` | napaka: sporočilo za `Failure` (`failureMessage`) in gumb Retry |
+
+Nov gradnik dodamo v `ui/core/`, ko ga potrebujeta vsaj dva zaslona, in mu napišemo widget test v `test/ui/core/`.
+
+## Zaslon v zavihku
+
+Spodnja navigacija ima 5 zavihkov: *Projects · Calendar · Defects · Material · Contractors* (`AppTab` v `app/app_shell.dart`). V `app/router.dart` so v `StatefulShellRoute.indexedStack`, vsak zavihek je ena `StatefulShellBranch` s svojim skladom zaslonov. Ko preklopiš zavihek in se vrneš, je vse, kot si pustil (odprt zaslon, pomik seznama). Ponoven tap na odprt zavihek vrne na njegov prvi zaslon. Zavihki brez zaslonov zaenkrat prikažejo `ComingSoonScreen`.
+
+| Kaj | Kako |
+|---|---|
+| Podzaslon, spodnja navigacija ostane (npr. pregled projekta, plan del) | `GoRoute` v `routes:` poti zavihka, npr. `path: ':id'` pod `/projects` → `/projects/:id`; odpreš s `context.push(...)` |
+| Obrazec čez cel zaslon, brez navigacije (npr. nova naloga, prijava napake) | `GoRoute` z `parentNavigatorKey: rootNavigatorKey` (ključ v `routerProvider`) |
+| Prvi zaslon zavihka (npr. seznam napak namesto »Coming soon«) | v veji zavihka zamenjaj `_comingSoonBranch(...)` s `StatefulShellBranch` z našim `GoRoute` |
+| Skok v drug zavihek | `context.go(AppRoutes.<zavihek>)` |
+
+Primer: `/projects/room-types` je podzaslon v zavihku *Projects*. Pot zapišemo samo enkrat, kot konstanto v `AppRoutes`.
+
 ## Napake
 
-Vsaka metoda repozitorija vrne `Result`: `Success(podatki)` ali `Failed(Failure)`. Klic v bazo zavijemo v `guard(...)`, ki ujame vsako izjemo in jo pretvori v `Failure` (`noConnection`, `notAuthenticated`, `invalidCredentials`, `noPermission`, `notFound`, `conflict`, `unknown`). Zaslon za vsak `Failure` prikaže sporočilo in gumb Retry – aplikacija se ne sesuje.
+Vsaka metoda repozitorija vrne `Result`: `Success(podatki)` ali `Failed(Failure)`. Klic v bazo zavijemo v `guard(...)`, ki ujame vsako izjemo in jo pretvori v `Failure` (`noConnection`, `notAuthenticated`, `invalidCredentials`, `noPermission`, `notFound`, `conflict`, `unknown`). Zaslon za vsak `Failure` prikaže `ErrorState` (sporočilo in gumb Retry) – aplikacija se ne sesuje.
 
 ## Zagon
 
