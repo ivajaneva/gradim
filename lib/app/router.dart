@@ -8,6 +8,7 @@ import '../models/profile.dart';
 import '../ui/login/login_screen.dart';
 import '../ui/projects/projects_screen.dart';
 import '../ui/room_types/room_types_screen.dart';
+import '../ui/work_plan/work_plan_screen.dart';
 import 'session.dart';
 
 /// Paths of all screens, so they are written in one place only.
@@ -17,6 +18,8 @@ class AppRoutes {
   static const login = '/login';
   static const projects = '/projects';
   static const roomTypes = '/projects/room-types';
+
+  static String workPlan(String projectId) => '/projects/$projectId/work-plan';
 }
 
 /// All screens of the app and their paths.
@@ -56,6 +59,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'room-types',
             builder: (context, state) => const RoomTypesScreen(),
+          ),
+          GoRoute(
+            path: ':id/work-plan',
+            builder: (context, state) => WorkPlanScreen(
+              projectId: state.pathParameters['id']!,
+              projectName: state.extra is String ? state.extra as String : null,
+            ),
           ),
         ],
       ),
