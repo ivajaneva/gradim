@@ -79,12 +79,12 @@ security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
 | Podatki | Direktor | Inženir | Drugi prijavljeni uporabniki, neprijavljeni |
 | --- | --- | --- | --- |
 | `company`, `profile`, `contractor` | svoje podjetje | svoje podjetje | nič |
-| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogleda `task_by_apartment` in `task_overview` | vsi projekti podjetja | samo projekti, kjer je član | nič |
+| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogledi `task_by_apartment`, `task_overview` in `project_summary` | vsi projekti podjetja | samo projekti, kjer je član | nič |
 | `phase` (privzete faze), `room_type` | vse | vse | samo branje, tudi brez prijave |
 | `appointment`, `material`, `material_movement`, `material_request` | zaenkrat nič | zaenkrat nič | nič |
 
 - Članstvo v projektu drugega podjetja ne da nobenih pravic.
-- Pogled `task_overview` uporablja `security_invoker = true`, zato pri branju veljajo
+- Pogleda `task_overview` in `project_summary` uporabljata `security_invoker = true`, zato pri branju veljajo
   pravice klicatelja in pravila RLS izvornih tabel. Vloga `authenticated` ima na
   pogledu samo pravico `SELECT`, vloga `anon` pa nima dostopa.
 - Račun brez vrstice v `profile` (brez vloge in podjetja) ne vidi nobenih podatkov.

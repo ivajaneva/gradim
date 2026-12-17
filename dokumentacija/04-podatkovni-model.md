@@ -57,6 +57,15 @@ Pogled ohrani tudi naloge izklopljenih faz. Tako upravljanje faz še vedno prika
 števce, ob ponovnem vklopu pa so naloge spet vidne. Plan del prikazuje in šteje samo naloge
 aktivnih faz. Enako pravilo velja za izračun napredka projekta (#9 in #21).
 
+## Pregled projektov (zaslon 01, #9)
+
+Pogled `project_summary` vrne po eno vrstico za vsak projekt, do katerega ima uporabnik dostop.
+Vsebuje osnovne podatke projekta (ime, naslov, `image_path`), število nadstropij in stanovanj,
+števce nalog (vse, dokončane, v teku, nezačete) samo v aktivnih fazah, število zamujenih nalog
+in zamudo najstarejše v dneh, število inženirjev ter imena faz, v katerih so naloge v teku.
+Napredek je razmerje med dokončanimi in vsemi nalogami v aktivnih fazah (0 %, če nalog ni).
+Naslovne fotografije aplikacija pridobi z enim klicem `createSignedUrls` (povezava velja 1 uro).
+
 ## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
 
 Funkcija `public.create_task` vrne UUID nove naloge. Obvezni parametri so
