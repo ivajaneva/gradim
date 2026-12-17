@@ -130,6 +130,8 @@ avtorja, dostop do projekta naloge in natančno pot
 Pravila za datoteke v Storage so ločena od pravic za metapodatke.
 Brisanje fotografij v aplikaciji in vnos fotografij napak nista del #24.
 
+Repozitorij `PhotoRepository` skrbi za nalaganje fotografij v zasebno vedro `photos` in zapis metapodatkov v tabelo `photo`. Ker operaciji nista del iste transakcije, repozitorij ob nedvoumno neuspešnem vnosu metapodatkov poskusi odstraniti naloženo datoteko. Če izida vnosa ni mogoče potrditi, datoteko ohrani, da prepreči izgubo veljavne fotografije. Za prikaz fotografij sproti pridobi podpisane povezave z veljavnostjo ene ure, ki se ne shranjujejo v podatkovno bazo.
+
 ### Pomožne funkcije
 
 Pravila uporabljajo funkcije v shemi `private`. Funkcije so `security

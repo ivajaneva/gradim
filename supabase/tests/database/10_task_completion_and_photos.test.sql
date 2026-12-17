@@ -1,7 +1,7 @@
 -- Task completion and photo metadata (#24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(34);
 
 -- Keep identifiers available across role switches without relying on seed rows.
 create temporary table fixture as
@@ -87,6 +87,14 @@ select is((select status from public.task where id = (select task from fixture))
 update public.task set status = 'completed', completion_note = ' Done ' where id = (select task from fixture);
 select ok((select completed_at = now() and completion_note = 'Done'
   from public.task where id = (select task from fixture)), 'complete work in progress');
+
+select ok((select v.created_at = t.created_at and v.completed_at = now()
+    and v.completion_note = 'Done'
+  from public.task_overview v join public.task t on t.id = v.task_id
+  where v.task_id = (select task from fixture)), 'overview exposes completion details');
+select is((select count(*) from public.task_overview
+  where task_id in (select other_task from fixture union select foreign_task from fixture)),
+  0::bigint, 'overview hides details outside engineer projects');
 
 select throws_ok($$update public.task set status = 'bad' where id = (select task from fixture)$$,
   '23514', null, 'invalid status denied');

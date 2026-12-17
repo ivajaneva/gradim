@@ -17,8 +17,10 @@ SupabaseClient mockSupabase(
     httpClient: MockClient((request) async {
       requests.add(request);
       final (status, body) = responses[requests.length - 1];
+      if (body is Exception) throw body;
+      final data = body is Object Function(http.Request) ? body(request) : body;
       return http.Response(
-        jsonEncode(body),
+        jsonEncode(data),
         status,
         request: request,
         headers: {'content-type': 'application/json; charset=utf-8'},
