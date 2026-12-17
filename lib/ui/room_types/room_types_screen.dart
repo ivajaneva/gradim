@@ -4,6 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/result/failure.dart';
 import '../../core/result/result.dart';
 import '../../models/room_type.dart';
+import '../core/app_card.dart';
+import '../core/empty_state.dart';
+import '../core/error_state.dart';
+import '../core/loading_state.dart';
+import '../core/screen_header.dart';
 import 'room_types_view_model.dart';
 
 /// Lists all room types from the database.
@@ -16,31 +21,22 @@ class RoomTypesScreen extends ConsumerWidget {
     final viewModel = ref.read(roomTypesViewModelProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Room types')),
+      appBar: const ScreenHeader(title: 'Room types'),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => _Message(
-          'Something went wrong.',
-          onRetry: viewModel.reload,
-        ),
+        loading: () => const LoadingState(),
+        error: (_, _) =>
+            ErrorState(failure: Failure.unknown, onRetry: viewModel.reload),
         data: (result) => switch (result) {
           Success(:final value) => _RoomTypeList(value),
-          Failed(:final failure) => _Message(
-              _messageFor(failure),
-              onRetry: viewModel.reload,
-            ),
+          Failed(:final failure) => ErrorState(
+            failure: failure,
+            onRetry: viewModel.reload,
+          ),
         },
       ),
     );
   }
 }
-
-/// Text shown to the user for each kind of failure.
-String _messageFor(Failure failure) => switch (failure) {
-      Failure.noConnection => 'No connection to the server.',
-      Failure.noPermission => 'You do not have permission to see this.',
-      _ => 'Something went wrong.',
-};
 
 class _RoomTypeList extends StatelessWidget {
   const _RoomTypeList(this.roomTypes);
@@ -50,44 +46,28 @@ class _RoomTypeList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (roomTypes.isEmpty) {
-      return const _Message('No room types yet.');
+      return const EmptyState(title: 'No room types yet.');
     }
-    return ListView.separated(
-      itemCount: roomTypes.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (_, index) {
-        final roomType = roomTypes[index];
-        return ListTile(
-          title: Text(roomType.name),
-          subtitle: roomType.isCommon ? const Text('Common area') : null,
-        );
-      },
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text, {this.onRetry});
-
-  final String text;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 16),
-              FilledButton(onPressed: onRetry, child: const Text('Retry')),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: [
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final (index, roomType) in roomTypes.indexed) ...[
+                if (index > 0) const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  title: Text(roomType.name),
+                  subtitle: roomType.isCommon
+                      ? const Text('Common area')
+                      : null,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
