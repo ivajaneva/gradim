@@ -115,6 +115,7 @@ ne glede na to, kdaj izvedeš `db reset`.
 | Zlatibor Family House | faza 4 (Krovska dela), po planu | 10 nalog, nobena ne zamuja, 1 napaka |
 
 - 20 izvajalcev po seznamu inženirja naročnika. Vsak ima vsaj eno nalogo.
+- Vseh 40 zaključenih nalog ima čas nastanka in zaključka, pet pa tudi opombo ob zaključku.
 - Naloge imajo vse tri obsege (stavba, nadstropje, stanovanja), vse tri statuse,
   dogovorjeno ceno in rok. Faze imajo načrtovane in dejanske datume.
 - Napake imajo vse štiri statuse in stopnje resnosti ter zgodovino sprememb

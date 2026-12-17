@@ -116,6 +116,20 @@ zahteva, da izvajalec pripada temu podjetju in da ime ni prazno ali sestavljeno
 samo iz belih znakov. Pri ročnem vnosu in pri prihodnji izbiri stika iz telefonskega
 imenika aplikaciji ni treba poslati ID-ja podjetja.
 
+### Zaključek naloge in fotografije nalog (#24)
+
+Prijavljeni uporabnik lahko v tabeli `task` spremeni le `status` in
+`completion_note`. Čas zaključka določa sprožilec. RLS preveri dostop do
+projekta prek `project_phase` s funkcijo `private.can_access_project()`.
+Pravilo velja tudi za naloge v neaktivnih fazah.
+
+Pri vnosu fotografije naloge v `photo` odjemalec poda le `id`, `task_id`
+in `storage_path`. Baza določi `author_id` iz `auth.uid()`. RLS preveri
+avtorja, dostop do projekta naloge in natančno pot
+`<project_id>/tasks/<photo_id>.jpg`. Vrednost `defect_id` mora biti `NULL`.
+Pravila za datoteke v Storage so ločena od pravic za metapodatke.
+Brisanje fotografij v aplikaciji in vnos fotografij napak nista del #24.
+
 ### Pomožne funkcije
 
 Pravila uporabljajo funkcije v shemi `private`. Funkcije so `security

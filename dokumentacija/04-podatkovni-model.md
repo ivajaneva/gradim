@@ -57,6 +57,20 @@ Pogled ohrani tudi naloge izklopljenih faz. Tako upravljanje faz še vedno prika
 števce, ob ponovnem vklopu pa so naloge spet vidne. Plan del prikazuje in šteje samo naloge
 aktivnih faz. Enako pravilo velja za izračun napredka projekta (#9 in #21).
 
+## Zaključek naloge (zaslona 06 in 07, #24)
+
+Podatkovna baza namenoma dovoljuje prehode med vsemi veljavnimi statusi
+naloge, da lahko pozneje omogočimo tudi ponovno odprtje. Vmesnik MVP te
+možnosti ne ponuja. Naloga in napaka imata neodvisna življenjska cikla.
+Prijava ali odprava napake ne spremeni statusa naloge, zaključek naloge
+pa ne zapre odprtih napak.
+
+Ob prehodu v `completed` sprožilec zapiše čas zaključka v `completed_at`.
+Dokler je naloga zaključena, se čas ne spremeni niti ob urejanju neobvezne
+opombe `completion_note`. Pri starejših nalogah neznani čas ostane `NULL`.
+Sprožilec odstrani začetne in končne presledke ter prazno opombo pretvori
+v `NULL`. Pri drugih statusih sta obe polji `NULL`.
+
 ## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
 
 Funkcija `public.create_task` vrne UUID nove naloge. Obvezni parametri so
