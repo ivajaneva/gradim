@@ -9,6 +9,7 @@ import '../ui/coming_soon/coming_soon_screen.dart';
 import '../ui/login/login_screen.dart';
 import '../ui/new_task/new_task_screen.dart';
 import '../ui/projects/projects_screen.dart';
+import '../ui/projects/projects_view_model.dart';
 import '../ui/room_types/room_types_screen.dart';
 import '../ui/task_completion/task_completion_screen.dart';
 import '../ui/task_details/task_details_screen.dart';
@@ -33,6 +34,7 @@ class AppRoutes {
 
   static const roomTypes = '/projects/room-types';
 
+  static String project(String projectId) => '/projects/$projectId';
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
   static String newTask(String projectId) => '${workPlan(projectId)}/new-task';
   static String taskDetails(String projectId, String taskId) =>
@@ -63,7 +65,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   void refreshProgress(String projectId) {
     ref.invalidate(workPlanViewModelProvider(projectId));
-    // #9 and #21: invalidate project summaries here once available.
+    ref.invalidate(projectsViewModelProvider);
+    // #21: refresh the project overview here once available.
   }
 
   final router = GoRouter(
@@ -98,6 +101,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'room-types',
                     builder: (context, state) => const RoomTypesScreen(),
+                  ),
+                  // Temporary: the project overview comes in #21.
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => Scaffold(
+                      appBar: AppBar(),
+                      body: const Center(child: Text('Project overview')),
+                    ),
                   ),
                   GoRoute(
                     path: ':id/work-plan',

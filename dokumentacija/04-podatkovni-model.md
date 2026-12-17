@@ -82,6 +82,15 @@ Fotografije naloge so povezane z nalogo prek `photo.task_id`. Zapis vsebuje
 naloge je `defect_id` prazen. Po izbrisu profila je lahko `author_id` enak
 `NULL`. Pravila za vnos in dostop so opisana v [arhitekturi](05-arhitektura-in-tehnologije.md).
 
+## Pregled projektov (zaslon 01, #9)
+
+Pogled `project_summary` vrne po eno vrstico za vsak projekt, do katerega ima uporabnik dostop.
+Vsebuje osnovne podatke projekta (ime, naslov, `image_path`), število nadstropij in stanovanj,
+števce nalog (vse, dokončane, v teku, nezačete) samo v aktivnih fazah, število zamujenih nalog
+in zamudo najstarejše v dneh, število inženirjev ter imena faz, v katerih so naloge v teku.
+Napredek je razmerje med dokončanimi in vsemi nalogami v aktivnih fazah (0 %, če nalog ni).
+Naslovne fotografije aplikacija pridobi z enim klicem `createSignedUrls` (povezava velja 1 uro).
+
 ## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
 
 Funkcija `public.create_task` vrne UUID nove naloge. Obvezni parametri so

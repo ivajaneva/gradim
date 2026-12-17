@@ -95,8 +95,8 @@ na poti `/projects/:id/work-plan/tasks/:taskId`. Klic izvajalca odpre
 telefonsko aplikacijo prek `url_launcher` in sheme `tel:`. Obrazec za
 zaključek (07) na podrejeni poti `complete` prekrije spodnjo navigacijo.
 Po uspešnem zaključku se uporabnik vrne na zaslon 06. Ob spremembi statusa
-se osvežijo podrobnosti in števci faz v planu del. Osvežitev napredka na
-seznamu in pregledu projektov je odvisna od #9 in #21.
+se osvežijo podrobnosti, števci faz v planu del in napredek na seznamu
+projektov. Osvežitev pregleda posameznega projekta je odvisna od #21.
 
 »Report defect« (06) in »Have comments« (07) uporabljata skupno vstopno
 točko za #25 z identifikatorjema projekta in naloge. Do takrat prikažeta
@@ -112,12 +112,12 @@ security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
 | Podatki | Direktor | Inženir | Drugi prijavljeni uporabniki, neprijavljeni |
 | --- | --- | --- | --- |
 | `company`, `profile`, `contractor` | svoje podjetje | svoje podjetje | nič |
-| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogleda `task_by_apartment` in `task_overview` | vsi projekti podjetja | samo projekti, kjer je član | nič |
+| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogledi `task_by_apartment`, `task_overview` in `project_summary` | vsi projekti podjetja | samo projekti, kjer je član | nič |
 | `phase` (privzete faze), `room_type` | vse | vse | samo branje, tudi brez prijave |
 | `appointment`, `material`, `material_movement`, `material_request` | zaenkrat nič | zaenkrat nič | nič |
 
 - Članstvo v projektu drugega podjetja ne da nobenih pravic.
-- Pogled `task_overview` uporablja `security_invoker = true`, zato pri branju veljajo
+- Pogleda `task_overview` in `project_summary` uporabljata `security_invoker = true`, zato pri branju veljajo
   pravice klicatelja in pravila RLS izvornih tabel. Vloga `authenticated` ima na
   pogledu samo pravico `SELECT`, vloga `anon` pa nima dostopa.
 - Račun brez vrstice v `profile` (brez vloge in podjetja) ne vidi nobenih podatkov.
