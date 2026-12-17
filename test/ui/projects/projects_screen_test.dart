@@ -51,6 +51,7 @@ void main() {
       'phases_in_progress': <String>[],
       'floor_count': 0,
       'apartment_count': 0,
+      'open_defects': 0,
     });
 
     await tester.pumpWidget(

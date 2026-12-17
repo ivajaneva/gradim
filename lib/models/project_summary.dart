@@ -14,7 +14,8 @@ class ProjectSummary {
       engineerCount = json['engineer_count'] as int,
       phasesInProgress = (json['phases_in_progress'] as List).cast<String>(),
       floorCount = json['floor_count'] as int,
-      apartmentCount = json['apartment_count'] as int;
+      apartmentCount = json['apartment_count'] as int,
+      openDefects = json['open_defects'] as int;
 
   final String id;
   final String name;
@@ -36,6 +37,9 @@ class ProjectSummary {
   final List<String> phasesInProgress;
   final int floorCount;
   final int apartmentCount;
+
+  /// Defects of the project that are not resolved yet (#21).
+  final int openDefects;
 
   /// Completed share of the tasks, from 0 to 1. A project without tasks is 0.
   double get progress => totalTasks == 0 ? 0 : completedTasks / totalTasks;
