@@ -17,6 +17,27 @@ je 5 MiB, dovoljen tip MIME pa je `image/jpeg`.
 Identifikatorji v poteh so UUID-ji. Polji v podatkovni bazi hranita pot
 znotraj shrambe `photos`.
 
+### Izbira in priprava fotografij
+
+Zaslona 06 in 07 uporabljata skupni izbirnik `lib/ui/core/photo_selection.dart`.
+Storitev `PhotoPicker` v `lib/services/photo_picker.dart` s paketom `image_picker`
+odpre kamero ali galerijo. S paketom `image` popravi usmerjenost slike,
+odstrani podatke EXIF in jo po potrebi sorazmerno pomanjša na največ
+1920 px po daljši stranici. Sliko kodira v JPEG s kakovostjo 80 in sprejme
+le datoteke, manjše od 5 MiB. Preklic izbire ne sproži nalaganja.
+
+Na Androidu je za prenos v `AndroidManifest.xml` navedeno dovoljenje
+`INTERNET`. Fotografiranje prevzame sistemska aplikacija za kamero,
+zato Gradim ne zahteva dovoljenja `CAMERA`. Sistemski izbirnik ne zahteva
+splošnega dostopa do datotek. Na iOS sta v
+`Info.plist` navedena razloga za dostop do kamere in galerije
+(`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`).
+
+Na zaslonu 06 se fotografija naloži takoj po izbiri. Na zaslonu 07 ostane
+do potrditve z »Yes« v lokalnem predogledu in jo je mogoče odstraniti.
+Če nalaganje ne uspe, se naloga ne zaključi. Če je fotografija že shranjena,
+uporabnik vidi potrditev in ob ponovnem poskusu shrani le zaključek naloge.
+
 ### Dostop do fotografij
 
 Pravila RLS na `storage.objects` preverijo pot, obstoj projekta in dostop
@@ -68,6 +89,18 @@ preklop zavihka ne zapre odprtega zaslona. Podzasloni v zavihku (npr. pregled
 projekta) obdržijo spodnjo navigacijo, obrazci pa prekrijejo cel zaslon.
 Zaslon za prijavo je zunaj zavihkov, zato odjava odstrani vse zavihke in
 njihove podatke. Kako dodaš zaslon v zavihek: `lib/README.md`.
+
+Iz plana del (04) se v zavihku Projekti odprejo podrobnosti naloge (06)
+na poti `/projects/:id/work-plan/tasks/:taskId`. Klic izvajalca odpre
+telefonsko aplikacijo prek `url_launcher` in sheme `tel:`. Obrazec za
+zaključek (07) na podrejeni poti `complete` prekrije spodnjo navigacijo.
+Po uspešnem zaključku se uporabnik vrne na zaslon 06. Ob spremembi statusa
+se osvežijo podrobnosti in števci faz v planu del. Osvežitev napredka na
+seznamu in pregledu projektov je odvisna od #9 in #21.
+
+»Report defect« (06) in »Have comments« (07) uporabljata skupno vstopno
+točko za #25 z identifikatorjema projekta in naloge. Do takrat prikažeta
+obvestilo. Izbira »Have comments« ne zaključi naloge in ne naloži fotografije.
 
 ## Pravice dostopa
 
@@ -147,7 +180,39 @@ avtorja, dostop do projekta naloge in natančno pot
 Pravila za datoteke v Storage so ločena od pravic za metapodatke.
 Brisanje fotografij v aplikaciji in vnos fotografij napak nista del #24.
 
-Repozitorij `PhotoRepository` skrbi za nalaganje fotografij v zasebno vedro `photos` in zapis metapodatkov v tabelo `photo`. Ker operaciji nista del iste transakcije, repozitorij ob nedvoumno neuspešnem vnosu metapodatkov poskusi odstraniti naloženo datoteko. Če izida vnosa ni mogoče potrditi, datoteko ohrani, da prepreči izgubo veljavne fotografije. Za prikaz fotografij sproti pridobi podpisane povezave z veljavnostjo ene ure, ki se ne shranjujejo v podatkovno bazo.
+`PhotoRepository.uploadTaskPhoto` s paketom `uuid` ustvari UUID za ime
+datoteke in vrstico v `photo`. Najprej naloži JPEG v zasebno vedro `photos`
+brez prepisovanja obstoječe datoteke, nato vstavi metapodatke.
+Operaciji nista del iste transakcije. Ob zavrnitvi zaradi pravic ali
+neveljavnih podatkov poskusi odstraniti datoteko. Napako pri čiščenju
+zabeleži in vrne prvotno napako. Ob nejasnem izidu preveri zapis po UUID.
+Če se ujemata naloga in pot, vrne shranjeno fotografijo. Če vnosa ne more
+potrditi, datoteko ohrani in sporoči napako. Za prikaz uporabi podpisano
+povezavo z veljavnostjo ene ure.
+
+### Podrobnosti in zaključek v aplikaciji
+
+`TaskRepository.fetchDetail` z eno poizvedbo iz `task_overview` sestavi
+`TaskDetail` iz `TaskSummary`, časa nastanka, časa zaključka in opombe.
+`updateStatus` spremeni status, `complete` pa z enim ukazom `UPDATE` shrani
+status in opombo. Obe metodi preverita vrnjeni identifikator in status,
+saj lahko RLS iz posodobitve izloči vse vrstice.
+
+Oba ViewModela sta vezana na sejo in identifikator naloge
+(`autoDispose.family`). Med shranjevanjem preprečujeta podvojene oddaje.
+
+- Zaslon 06 prikaže status, rok, izvajalca, dogovorjeno ceno in podatke
+  o zaključku. Po izbiri »Start« `TaskDetailsViewModel` znova prebere nalogo, po nalaganju
+  fotografije pa osveži seznam fotografij. `PhotoRepository.fetchForTask`
+  vrne najnovejše najprej. Model `Photo` hrani metapodatke brez podpisane
+  povezave. Če pridobivanje povezave za posamezno fotografijo ne uspe,
+  ostanejo podrobnosti in druge fotografije vidne. S pritiskom na sličico
+  uporabnik odpre celozaslonski predogled s povečavo.
+- `TaskCompletionViewModel` hrani neobvezno opombo in izbrano sliko v
+  pomnilniku. Ob napaki ohrani osnutek, po uspešnem nalaganju pa namesto
+  slike hrani zapis `Photo`. Pred zaključkom ponovno preveri sejo.
+  Ob vrnitvi z obrazca se podrobnosti osvežijo tudi ob preklicu, saj je
+  fotografija lahko že shranjena.
 
 ### Pomožne funkcije
 

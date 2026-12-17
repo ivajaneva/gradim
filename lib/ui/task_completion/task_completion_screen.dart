@@ -17,11 +17,13 @@ class TaskCompletionScreen extends ConsumerWidget {
   const TaskCompletionScreen({
     super.key,
     required this.taskId,
+    this.projectId,
     required this.onCompleted,
     required this.onReportDefect,
   });
 
   final String taskId;
+  final String? projectId;
   final VoidCallback onCompleted;
   final ValueChanged<String> onReportDefect;
 
@@ -30,9 +32,16 @@ class TaskCompletionScreen extends ConsumerWidget {
     final provider = taskCompletionViewModelProvider(taskId);
     final state = ref.watch(provider);
     final result = state.asData?.value;
-    final data = result is Success<TaskCompletionState> ? result.value : null;
+    final loaded = result is Success<TaskCompletionState> ? result.value : null;
+    final wrongProject =
+        loaded != null &&
+        projectId != null &&
+        loaded.detail.summary.projectId != projectId;
+    final data = wrongProject ? null : loaded;
     final failure = result is Failed<TaskCompletionState>
         ? result.failure
+        : wrongProject
+        ? Failure.notFound
         : Failure.unknown;
     final user = ref.watch(currentUserIdProvider).value;
 
@@ -52,12 +61,15 @@ class TaskCompletionScreen extends ConsumerWidget {
           _ when data.isCompleted => const Center(
             child: Text('Task completed'),
           ),
-          _ => _CompletionForm(
-            key: ValueKey((taskId, user)),
-            data: data,
-            vm: ref.read(provider.notifier),
-            onCompleted: onCompleted,
-            onComments: () => onReportDefect(taskId),
+          _ => PopScope(
+            canPop: !data.isSubmitting,
+            child: _CompletionForm(
+              key: ValueKey((taskId, user)),
+              data: data,
+              vm: ref.read(provider.notifier),
+              onCompleted: onCompleted,
+              onComments: () => onReportDefect(taskId),
+            ),
           ),
         },
       ),

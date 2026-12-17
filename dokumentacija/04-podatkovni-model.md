@@ -26,6 +26,8 @@ Podatki so v **Supabase (PostgreSQL)**, fotografije v Supabase Storage (v bazi j
 Pogled `task_overview` vrne po eno vrstico za vsako nalogo, do katere ima uporabnik dostop.
 Oznake stanovanj združi v polje `apartment_labels`, zato se naloga za več stanovanj v planu
 prikaže in šteje samo enkrat. Naloge se razvrščajo po fazah s ključem `project_phase_id`.
+Za prikaz podrobnosti so na koncu pogleda še `created_at`, `completed_at`
+in `completion_note`.
 
 Naslov `title` ima obliko **lokacija · tip prostora – aktivnost**. Če tip prostora ni izbran,
 odpade tudi ločilo `·`. Pogled uporabi shranjeno oznako nadstropja, ime tipa prostora in
@@ -65,11 +67,20 @@ možnosti ne ponuja. Naloga in napaka imata neodvisna življenjska cikla.
 Prijava ali odprava napake ne spremeni statusa naloge, zaključek naloge
 pa ne zapre odprtih napak.
 
-Ob prehodu v `completed` sprožilec zapiše čas zaključka v `completed_at`.
+V tabeli `task` sta čas zaključka `completed_at` (`timestamptz`) in opomba
+`completion_note` (`text`) neobvezna. Sprožilec `set_task_completion` pred
+vstavljanjem ali posodabljanjem vrstice pokliče `private.set_task_completion()`.
+Ob prehodu v `completed` zapiše trenutni čas. Ob neposrednem vnosu že
+zaključene naloge ohrani morebitni podani čas, na primer pri testnih podatkih.
 Dokler je naloga zaključena, se čas ne spremeni niti ob urejanju neobvezne
 opombe `completion_note`. Pri starejših nalogah neznani čas ostane `NULL`.
 Sprožilec odstrani začetne in končne presledke ter prazno opombo pretvori
 v `NULL`. Pri drugih statusih sta obe polji `NULL`.
+
+Fotografije naloge so povezane z nalogo prek `photo.task_id`. Zapis vsebuje
+še `id`, `author_id`, `storage_path` in `created_at`. Pri dodajanju fotografije
+naloge je `defect_id` prazen. Po izbrisu profila je lahko `author_id` enak
+`NULL`. Pravila za vnos in dostop so opisana v [arhitekturi](05-arhitektura-in-tehnologije.md).
 
 ## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
 

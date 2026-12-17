@@ -21,11 +21,15 @@ class TaskDetailsScreen extends ConsumerStatefulWidget {
   const TaskDetailsScreen({
     super.key,
     required this.taskId,
+    this.projectId,
+    this.onStarted,
     this.onMarkComplete,
     this.onReportDefect,
   });
 
   final String taskId;
+  final String? projectId;
+  final VoidCallback? onStarted;
   final VoidCallback? onMarkComplete;
   final VoidCallback? onReportDefect;
 
@@ -62,13 +66,20 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
     final state = ref.watch(provider);
     final vm = ref.read(provider.notifier);
     final result = state.asData?.value;
-    final data = result is Success<TaskDetailsState> ? result.value : null;
+    final loaded = result is Success<TaskDetailsState> ? result.value : null;
+    final wrongProject =
+        loaded != null &&
+        widget.projectId != null &&
+        loaded.detail.summary.projectId != widget.projectId;
+    final data = wrongProject ? null : loaded;
     final task = data?.detail.summary;
     // Keep the location and activity on separate lines in the compact header.
     final suffix = ' – ${task?.activity}';
     final splitTitle = task != null && task.title.endsWith(suffix);
     final failure = result is Failed<TaskDetailsState>
         ? result.failure
+        : wrongProject
+        ? Failure.notFound
         : Failure.unknown;
     return Scaffold(
       appBar: ScreenHeader(
@@ -87,7 +98,10 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
               onRetry: vm.reload,
               message: failure == Failure.notFound ? 'Task not found.' : null,
             )
-          : SafeArea(child: _content(data, task, vm)),
+          : PopScope(
+              canPop: !data.isBusy,
+              child: SafeArea(child: _content(data, task, vm)),
+            ),
     );
   }
 
@@ -185,7 +199,14 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
         const SizedBox(height: 20),
         if (task.status == TaskStatus.notStarted) ...[
           FilledButton.icon(
-            onPressed: busy ? null : vm.startTask,
+            onPressed: busy
+                ? null
+                : () async {
+                    final started = await vm.startTask();
+                    if (mounted && started is Success<void>) {
+                      widget.onStarted?.call();
+                    }
+                  },
             icon: const Icon(Icons.play_arrow),
             label: Text(data.isStarting ? 'Starting…' : 'Start'),
           ),
