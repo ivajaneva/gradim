@@ -15,6 +15,7 @@ Widget _screenWith(
   List<Result<ProjectSummary>> summaries, {
   List<String>? workPlans,
   List<String>? defects,
+  List<String>? reports,
   List<String>? materials,
   List<String>? calendars,
 }) {
@@ -28,7 +29,8 @@ Widget _screenWith(
       home: ProjectOverviewScreen(
         projectId: 'liman',
         onOpenWorkPlan: (name) => workPlans?.add(name),
-        onOpenDefects: () => defects?.add('opened'),
+        onReportDefect: (name) => reports?.add(name),
+        onOpenDefects: (name) => defects?.add(name),
         onOpenMaterial: () => materials?.add('opened'),
         onOpenCalendar: () => calendars?.add('opened'),
       ),
@@ -75,6 +77,34 @@ void main() {
     expect(find.text('–'), findsNWidgets(5));
   });
 
+  testWidgets('a project without an address shows only its type', (
+    tester,
+  ) async {
+    final json = {
+      'project_id': 'liman',
+      'name': 'Liman 4',
+      'type': 'residential_building',
+      'address': null,
+      'total_tasks': 0,
+      'completed_tasks': 0,
+      'in_progress_tasks': 0,
+      'not_started_tasks': 0,
+      'overdue_tasks': 0,
+      'days_late': 0,
+      'engineer_count': 0,
+      'phases_in_progress': <String>[],
+      'floor_count': 0,
+      'apartment_count': 0,
+      'open_defects': 0,
+    };
+    await tester.pumpWidget(
+      _screenWith([Success(ProjectSummary.fromJson(json))]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('null'), findsNothing);
+  });
+
   testWidgets('a project without late tasks has no late badge', (tester) async {
     final onTime = ProjectSummary.fromJson(const {
       'project_id': 'liman',
@@ -102,7 +132,9 @@ void main() {
 
   testWidgets('a tap on the progress card opens the work plan', (tester) async {
     final workPlans = <String>[];
-    await tester.pumpWidget(_screenWith([Success(liman)], workPlans: workPlans));
+    await tester.pumpWidget(
+      _screenWith([Success(liman)], workPlans: workPlans),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('25%'));
@@ -110,26 +142,34 @@ void main() {
     expect(workPlans, ['Liman 4']);
   });
 
-  testWidgets('Report defect and the defects tile open the defects', (
+  testWidgets('Report defect opens the form, the defects tile the list', (
     tester,
   ) async {
     final defects = <String>[];
-    await tester.pumpWidget(_screenWith([Success(liman)], defects: defects));
+    final reports = <String>[];
+    await tester.pumpWidget(
+      _screenWith([Success(liman)], defects: defects, reports: reports),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Report defect'));
+    expect(reports, ['Liman 4']);
+    expect(defects, isEmpty);
     // The OPEN row can be below the visible part of the list.
     await tester.ensureVisible(find.text('defects'));
     // The list moves only after the next frame.
     await tester.pumpAndSettle();
     await tester.tap(find.text('defects'));
 
-    expect(defects, hasLength(2));
+    expect(defects, ['Liman 4']);
+    expect(reports, hasLength(1));
   });
 
   testWidgets('the material shortcuts open the material', (tester) async {
     final materials = <String>[];
-    await tester.pumpWidget(_screenWith([Success(liman)], materials: materials));
+    await tester.pumpWidget(
+      _screenWith([Success(liman)], materials: materials),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Request material'));
@@ -140,7 +180,9 @@ void main() {
 
   testWidgets('New appointment opens the calendar', (tester) async {
     final calendars = <String>[];
-    await tester.pumpWidget(_screenWith([Success(liman)], calendars: calendars));
+    await tester.pumpWidget(
+      _screenWith([Success(liman)], calendars: calendars),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('New appointment'));

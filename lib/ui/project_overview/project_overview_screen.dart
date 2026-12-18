@@ -20,6 +20,7 @@ class ProjectOverviewScreen extends ConsumerWidget {
     super.key,
     required this.projectId,
     required this.onOpenWorkPlan,
+    required this.onReportDefect,
     required this.onOpenDefects,
     required this.onOpenMaterial,
     required this.onOpenCalendar,
@@ -30,8 +31,11 @@ class ProjectOverviewScreen extends ConsumerWidget {
   /// Opens the work plan of this project. Gets the project name.
   final void Function(String projectName) onOpenWorkPlan;
 
-  /// Opens the defects: reporting one and the list of open defects.
-  final VoidCallback onOpenDefects;
+  /// Opens the defect form (10). Gets the project name.
+  final void Function(String projectName) onReportDefect;
+
+  /// Opens the defect list of this project (12). Gets the project name.
+  final void Function(String projectName) onOpenDefects;
 
   /// Opens the material (requesting it and the overview).
   final VoidCallback onOpenMaterial;
@@ -63,7 +67,8 @@ class ProjectOverviewScreen extends ConsumerWidget {
             project: value,
             onRefresh: viewModel.reload,
             onOpenWorkPlan: () => onOpenWorkPlan(value.name),
-            onOpenDefects: onOpenDefects,
+            onReportDefect: () => onReportDefect(value.name),
+            onOpenDefects: () => onOpenDefects(value.name),
             onOpenMaterial: onOpenMaterial,
             onOpenCalendar: onOpenCalendar,
           ),
@@ -92,7 +97,8 @@ const _typeLabels = {
 
 String _subtitle(ProjectSummary project) {
   final type = _typeLabels[project.type] ?? project.type;
-  return '$type · ${project.address}';
+  final address = project.address;
+  return address == null ? type : '$type · $address';
 }
 
 /// Shown where there is no data yet (finance, requests, appointments).
@@ -104,6 +110,7 @@ class _Overview extends StatelessWidget {
     required this.project,
     required this.onRefresh,
     required this.onOpenWorkPlan,
+    required this.onReportDefect,
     required this.onOpenDefects,
     required this.onOpenMaterial,
     required this.onOpenCalendar,
@@ -112,6 +119,7 @@ class _Overview extends StatelessWidget {
   final ProjectSummary project;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenWorkPlan;
+  final VoidCallback onReportDefect;
   final VoidCallback onOpenDefects;
   final VoidCallback onOpenMaterial;
   final VoidCallback onOpenCalendar;
@@ -133,7 +141,7 @@ class _Overview extends StatelessWidget {
                 child: _ShortcutTile(
                   leading: _warningIcon(26),
                   label: 'Report defect',
-                  onTap: onOpenDefects,
+                  onTap: onReportDefect,
                 ),
               ),
               const SizedBox(width: 8),
@@ -271,7 +279,8 @@ class _ProgressCard extends StatelessWidget {
                   children: [
                     _Counter(
                       label: 'Completed',
-                      value: '${project.completedTasks} / ${project.totalTasks}',
+                      value:
+                          '${project.completedTasks} / ${project.totalTasks}',
                     ),
                     _Counter(
                       label: 'In progress',
@@ -443,7 +452,10 @@ class _OpenTile extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 value,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),

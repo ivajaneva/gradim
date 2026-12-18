@@ -98,6 +98,62 @@ njega uporabnik nima dostopa (inženir tako ne more odpreti tujega projekta niti
 Finance, material, zahtevki in termini v prototipu nimajo podatkov, zato zaslon namesto vrednosti
 prikaže »–«.
 
+## Prijava napake in seznam napak (zaslona 10 in 12, #25)
+
+Funkcija `public.report_defect` vrne UUID napake. Parametri:
+
+| Parameter | Obvezen | Pravilo |
+|---|---|---|
+| `p_defect_id` | da | UUID, ki ga ustvari aplikacija; ponovni klic z istim ID-jem istega uporabnika le vrne ID |
+| `p_task_id` | da | naloga projekta, do katerega ima uporabnik dostop |
+| `p_note` | da | opis napake z vsaj enim znakom, ki ni presledek; shrani se brez začetnih in končnih presledkov |
+| `p_severity` | ne | `low`, `medium` (privzeto), `high` ali `critical` |
+| `p_apartment_id` | ne | stanovanje v obsegu naloge (`task_by_apartment`); brez stanovanja npr. za fasado |
+| `p_due_date` | ne | rok za popravilo (`defect.due_date`), ne pred današnjim dnem |
+| `p_photo_id` | ne | ID fotografije, ki jo je aplikacija že naložila v `<project_id>/defects/<photo_id>.jpg` |
+
+Izvajalec (`contractor_id`) in tip prostora (`room_type_id`) se prepišeta iz naloge,
+`reported_by` je prijavljeni uporabnik, začetni status je `open`. Funkcija v isti
+transakciji doda prvi vnos v `defect_event` (`open`, »Defect reported.«) in vrstico
+v `photo`. Ob napaki se ne shrani nič.
+
+Kodo napake (`GR-001`, `GR-002` …) določi privzeta vrednost stolpca `code`
+iz zaporedja `private.defect_code_seq`. Testni podatki imajo kode do `GR-008`,
+zato se zaporedje v `seed.sql` nastavi na 8.
+
+Pogled `defect_overview` (`security_invoker = true`) vrne po eno vrstico na napako:
+kodo, projekt in ime projekta, nalogo in njeno aktivnost, oznako stanovanja,
+tip prostora, ime in telefon izvajalca, resnost, status, opis, rok, `is_overdue`
+(rok je minil in napaka ni odpravljena), čas prijave in pot prve fotografije.
+Seznam napak (12) ga bere za en projekt ali za vse projekte uporabnika (zavihek
+Napake) in vse sličice podpiše z enim klicem `createSignedUrls` (1 ura).
+Pogled vrne tudi stroko izvajalca (`contractor_trade`). Podrobnosti naloge (06)
+iz njega preberejo neodpravljene napake naloge.
+
+## Podrobnosti napake (zaslon 13, #25)
+
+Stolpec `defect_event.author_id` (lahko prazen, `on delete set null`) hrani
+avtorja vnosa v zgodovino. Vnos ima novi status (`new_status`) ali pa je
+opomba oz. fotografija brez statusa (`new_status` je prazen).
+
+Funkcija `public.change_defect_status(p_defect_id, p_from, p_to, p_note)`
+premakne napako iz statusa `p_from` v `p_to` in doda vnos v zgodovino.
+Status se spremeni samo, če je napaka še vedno v statusu `p_from`, ki ga je
+uporabnik videl; sicer jo je medtem spremenil nekdo drug (napaka `40001`) in
+se ne shrani nič. Aplikacija ponudi le naslednji korak
+(`open` → `reported` → `in_repair` → `resolved`).
+
+Funkcija `public.add_defect_entry(p_defect_id, p_entry_id, p_note, p_with_photo)`
+doda v zgodovino opombo, fotografijo (npr. popravila) ali oboje. `p_entry_id`
+ustvari aplikacija enkrat za vsak vnos in je ID vnosa v `defect_event` in
+fotografije. Fotografijo aplikacija najprej naloži v
+`<project_id>/defects/<p_entry_id>.jpg`. Ponovni klic z istim ID-jem istega
+uporabnika (npr. po izgubljenem odgovoru) ne shrani ničesar dvakrat; aplikacija
+isti ID uporabi samo za isto opombo oz. isto fotografijo.
+
+Risanje po fotografiji, pošiljanje na Viber in termini (zaslon 13 v mockupu)
+niso del prototipa.
+
 ## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
 
 Funkcija `public.create_task` vrne UUID nove naloge. Obvezni parametri so

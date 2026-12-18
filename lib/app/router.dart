@@ -6,10 +6,16 @@ import '../core/result/failure.dart';
 import '../core/result/result.dart';
 import '../models/profile.dart';
 import '../ui/coming_soon/coming_soon_screen.dart';
+import '../ui/defect_details/defect_details_screen.dart';
+import '../ui/defects/defects_screen.dart';
+import '../ui/defects/defects_view_model.dart';
+import '../ui/defects/task_defects_view_model.dart';
 import '../ui/login/login_screen.dart';
+import '../ui/new_defect/new_defect_screen.dart';
 import '../ui/new_task/new_task_screen.dart';
 import '../ui/project_overview/project_overview_screen.dart';
 import '../ui/projects/projects_screen.dart';
+import '../ui/project_overview/project_overview_view_model.dart';
 import '../ui/projects/projects_view_model.dart';
 import '../ui/room_types/room_types_screen.dart';
 import '../ui/task_completion/task_completion_screen.dart';
@@ -43,6 +49,23 @@ class AppRoutes {
       '${workPlan(projectId)}/tasks/$taskId';
   static String taskCompletion(String projectId, String taskId) =>
       '${taskDetails(projectId, taskId)}/complete';
+
+  /// Defects of one project (from the project overview, #21).
+  static String projectDefects(String projectId) =>
+      '/projects/$projectId/defects';
+
+  /// The defect form; with [taskId] the task is selected already.
+  static String newDefect(String projectId, {String? taskId}) => Uri(
+    path: '${projectDefects(projectId)}/new',
+    queryParameters: taskId == null ? null : {'task': taskId},
+  ).toString();
+
+  /// Defect details (13): in the Projects tab with [projectId], otherwise
+  /// in the Defects tab.
+  static String defectDetails(String defectId, {String? projectId}) =>
+      projectId == null
+      ? '$defects/$defectId'
+      : '${projectDefects(projectId)}/$defectId';
 }
 
 /// All screens of the app and their paths.
@@ -68,7 +91,28 @@ final routerProvider = Provider<GoRouter>((ref) {
   void refreshProgress(String projectId) {
     ref.invalidate(workPlanViewModelProvider(projectId));
     ref.invalidate(projectsViewModelProvider);
-    // #21: refresh the project overview here once available.
+    ref.invalidate(projectOverviewViewModelProvider(projectId));
+  }
+
+  /// Opens the defect form. Returns after the form is closed; a saved
+  /// defect refreshes every defect list.
+  Future<void> reportDefect(
+    BuildContext context,
+    String projectId, {
+    String? taskId,
+    Object? projectName,
+  }) async {
+    final saved = await context.push<bool>(
+      AppRoutes.newDefect(projectId, taskId: taskId),
+      extra: projectName,
+    );
+    if (saved == true) {
+      ref.invalidate(defectsViewModelProvider);
+      ref.invalidate(taskDefectsViewModelProvider);
+      // Open defects on the project overview and the project list.
+      ref.invalidate(projectOverviewViewModelProvider(projectId));
+      ref.invalidate(projectsViewModelProvider);
+    }
   }
 
   final router = GoRouter(
@@ -121,8 +165,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                         projectId: id,
                         onOpenWorkPlan: (name) =>
                             context.push(AppRoutes.workPlan(id), extra: name),
-                        // Reporting and listing defects come in #25.
-                        onOpenDefects: () => context.go(AppRoutes.defects),
+                        onReportDefect: (name) =>
+                            reportDefect(context, id, projectName: name),
+                        onOpenDefects: (name) => context.push(
+                          AppRoutes.projectDefects(id),
+                          extra: name,
+                        ),
                         // Material and appointments are not in the prototype.
                         onOpenMaterial: () => context.go(AppRoutes.material),
                         onOpenCalendar: () => context.go(AppRoutes.calendar),
@@ -170,8 +218,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                                 );
                               }
                             },
-                            onReportDefect: () =>
-                                _reportDefect(context, projectId, taskId),
+                            onReportDefect: () => reportDefect(
+                              context,
+                              projectId,
+                              taskId: taskId,
+                              projectName: state.extra,
+                            ),
+                            onOpenDefect: (defectId) => context.push(
+                              AppRoutes.defectDetails(
+                                defectId,
+                                projectId: projectId,
+                              ),
+                            ),
                           );
                         },
                         routes: [
@@ -191,8 +249,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                                   refreshProgress(projectId);
                                   context.pop(true);
                                 },
-                                onReportDefect: (id) =>
-                                    _reportDefect(context, projectId, id),
+                                onReportDefect: (id) => reportDefect(
+                                  context,
+                                  projectId,
+                                  taskId: id,
+                                  projectName: state.extra,
+                                ),
                               );
                             },
                           ),
@@ -211,12 +273,58 @@ final routerProvider = Provider<GoRouter>((ref) {
                       ),
                     ],
                   ),
+                  GoRoute(
+                    path: ':id/defects',
+                    builder: (context, state) => DefectsScreen(
+                      projectId: state.pathParameters['id']!,
+                      projectName: state.extra is String
+                          ? state.extra as String
+                          : null,
+                    ),
+                    routes: [
+                      // A form covers the whole screen, without the tabs.
+                      GoRoute(
+                        path: 'new',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) => NewDefectScreen(
+                          projectId: state.pathParameters['id']!,
+                          taskId: state.uri.queryParameters['task'],
+                          projectName: state.extra is String
+                              ? state.extra as String
+                              : null,
+                        ),
+                      ),
+                      // After 'new', so 'new' is not read as a defect id.
+                      GoRoute(
+                        path: ':defectId',
+                        builder: (context, state) => DefectDetailsScreen(
+                          defectId: state.pathParameters['defectId']!,
+                          projectId: state.pathParameters['id'],
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],
           ),
           _comingSoonBranch(AppRoutes.calendar, AppTab.calendar),
-          _comingSoonBranch(AppRoutes.defects, AppTab.defects),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.defects,
+                builder: (context, state) => const DefectsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':defectId',
+                    builder: (context, state) => DefectDetailsScreen(
+                      defectId: state.pathParameters['defectId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
           _comingSoonBranch(AppRoutes.material, AppTab.material),
           _comingSoonBranch(AppRoutes.contractors, AppTab.contractors),
         ],
@@ -230,13 +338,6 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
-
-// #25: open the defect form for projectId with taskId preselected.
-void _reportDefect(BuildContext context, String projectId, String taskId) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Defect reporting is not available yet.')),
-  );
-}
 
 /// A tab whose screens are not built yet.
 StatefulShellBranch _comingSoonBranch(String path, AppTab tab) {

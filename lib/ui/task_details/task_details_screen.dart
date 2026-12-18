@@ -15,6 +15,7 @@ import '../core/loading_state.dart';
 import '../core/photo_selection.dart';
 import '../core/screen_header.dart';
 import '../core/status_badge.dart';
+import '../defects/task_defects_card.dart';
 import 'task_details_view_model.dart';
 
 class TaskDetailsScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,7 @@ class TaskDetailsScreen extends ConsumerStatefulWidget {
     this.onStarted,
     this.onMarkComplete,
     this.onReportDefect,
+    this.onOpenDefect,
   });
 
   final String taskId;
@@ -32,6 +34,9 @@ class TaskDetailsScreen extends ConsumerStatefulWidget {
   final VoidCallback? onStarted;
   final VoidCallback? onMarkComplete;
   final VoidCallback? onReportDefect;
+
+  /// Opens the details of an open defect of this task (#25).
+  final ValueChanged<String>? onOpenDefect;
 
   @override
   ConsumerState<TaskDetailsScreen> createState() => _TaskDetailsScreenState();
@@ -117,6 +122,7 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         _Assignment(task),
+        TaskDefectsCard(taskId: task.taskId, onOpen: widget.onOpenDefect),
         const SizedBox(height: 12),
         AppCard(
           child: Column(

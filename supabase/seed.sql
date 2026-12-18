@@ -360,10 +360,25 @@ left join lateral (
 ) as a on true
 left join public.room_type as rt on rt.name = d.room;
 
+-- Due dates for repairs that are not finished: one late, the others ahead (#25).
+update public.defect set due_date = current_date + d.days
+from (values
+  ('80000000-0000-0000-0000-000000000002'::uuid, -3),
+  ('80000000-0000-0000-0000-000000000003'::uuid, 5),
+  ('80000000-0000-0000-0000-000000000004'::uuid, 7),
+  ('80000000-0000-0000-0000-000000000005'::uuid, 2),
+  ('80000000-0000-0000-0000-000000000007'::uuid, 10)
+) as d (id, days)
+where defect.id = d.id;
+
+-- New defects continue after GR-008 (#25).
+select setval('private.defect_code_seq', 8);
+
 -- History: every status a defect went through, one step every two days.
-insert into public.defect_event (defect_id, new_status, entry, created_at)
+-- The engineer who reported the defect also wrote its history (#25).
+insert into public.defect_event (defect_id, new_status, entry, created_at, author_id)
 select defect.id, step.status, step.entry,
-  defect.created_at + (step.n - 1) * interval '2 days'
+  defect.created_at + (step.n - 1) * interval '2 days', defect.reported_by
 from public.defect
 join (values
   (1, 'open', 'Defect reported on site.'),

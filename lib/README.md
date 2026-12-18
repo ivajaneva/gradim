@@ -122,6 +122,7 @@ Skupni gradniki v `ui/core/`:
 | `LoadingState` | `loading_state.dart` | nalaganje |
 | `EmptyState` | `empty_state.dart` | prazen seznam: ikona, naslov, besedilo |
 | `ErrorState` | `error_state.dart` | napaka: sporočilo za `Failure` (`failureMessage`) ali sporočilo zaslona (`message`) in gumb Retry |
+| `DefectStatusLabel`, `DefectSeverityLabel` | `defect_labels.dart` | besedilo in barva statusa in resnosti napake (`status.label`, `status.tone`), enako na vseh zaslonih |
 
 Nov gradnik dodamo v `ui/core/`, ko ga potrebujeta vsaj dva zaslona, in mu napišemo widget test v `test/ui/core/`.
 
