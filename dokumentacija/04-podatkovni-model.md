@@ -82,7 +82,7 @@ Fotografije naloge so povezane z nalogo prek `photo.task_id`. Zapis vsebuje
 naloge je `defect_id` prazen. Po izbrisu profila je lahko `author_id` enak
 `NULL`. Pravila za vnos in dostop so opisana v [arhitekturi](05-arhitektura-in-tehnologije.md).
 
-## Pregled projektov (zaslon 01, #9)
+## Pregled projektov in projekta (zaslona 01 in 03, #9 in #21)
 
 Pogled `project_summary` vrne po eno vrstico za vsak projekt, do katerega ima uporabnik dostop.
 Vsebuje osnovne podatke projekta (ime, naslov, `image_path`), število nadstropij in stanovanj,
@@ -90,6 +90,13 @@ Vsebuje osnovne podatke projekta (ime, naslov, `image_path`), število nadstropi
 in zamudo najstarejše v dneh, število inženirjev ter imena faz, v katerih so naloge v teku.
 Napredek je razmerje med dokončanimi in vsemi nalogami v aktivnih fazah (0 %, če nalog ni).
 Naslovne fotografije aplikacija pridobi z enim klicem `createSignedUrls` (povezava velja 1 uro).
+
+Za zaslon 03 (#21) pogled vsebuje še število odprtih napak (`open_defects`): napake projekta, katerih
+status ni `resolved`. Napaka nima stolpca `project_id`, zato jih pogled šteje prek naloge in faze
+projekta. En projekt aplikacija prebere z `fetchSummary`, ki vrne `notFound`, če projekta ni ali do
+njega uporabnik nima dostopa (inženir tako ne more odpreti tujega projekta niti z vpisano potjo).
+Finance, material, zahtevki in termini v prototipu nimajo podatkov, zato zaslon namesto vrednosti
+prikaže »–«.
 
 ## Ustvarjanje naloge in hiter vnos izvajalca (zaslon 05, #23)
 

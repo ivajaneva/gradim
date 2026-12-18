@@ -8,6 +8,7 @@ import '../models/profile.dart';
 import '../ui/coming_soon/coming_soon_screen.dart';
 import '../ui/login/login_screen.dart';
 import '../ui/new_task/new_task_screen.dart';
+import '../ui/project_overview/project_overview_screen.dart';
 import '../ui/projects/projects_screen.dart';
 import '../ui/projects/projects_view_model.dart';
 import '../ui/room_types/room_types_screen.dart';
@@ -33,6 +34,7 @@ class AppRoutes {
   static const contractors = '/contractors';
 
   static const roomTypes = '/projects/room-types';
+  static const newProject = '/projects/new';
 
   static String project(String projectId) => '/projects/$projectId';
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
@@ -102,13 +104,30 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'room-types',
                     builder: (context, state) => const RoomTypesScreen(),
                   ),
-                  // Temporary: the project overview comes in #21.
+                  // Creating a project is not in the prototype. Before ':id',
+                  // so that 'new' is not taken for a project id.
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const ComingSoonScreen(
+                      title: 'New project',
+                      icon: Icons.add_business_outlined,
+                    ),
+                  ),
                   GoRoute(
                     path: ':id',
-                    builder: (context, state) => Scaffold(
-                      appBar: AppBar(),
-                      body: const Center(child: Text('Project overview')),
-                    ),
+                    builder: (context, state) {
+                      final id = state.pathParameters['id']!;
+                      return ProjectOverviewScreen(
+                        projectId: id,
+                        onOpenWorkPlan: (name) =>
+                            context.push(AppRoutes.workPlan(id), extra: name),
+                        // Reporting and listing defects come in #25.
+                        onOpenDefects: () => context.go(AppRoutes.defects),
+                        // Material and appointments are not in the prototype.
+                        onOpenMaterial: () => context.go(AppRoutes.material),
+                        onOpenCalendar: () => context.go(AppRoutes.calendar),
+                      );
+                    },
                   ),
                   GoRoute(
                     path: ':id/work-plan',

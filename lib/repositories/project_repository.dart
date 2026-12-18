@@ -36,6 +36,19 @@ class ProjectRepository {
     });
   }
 
+  /// One project. [Failure.notFound] if it does not exist or the user
+  /// cannot access it.
+  Future<Result<ProjectSummary>> fetchSummary(String projectId) {
+    return guard(() async {
+      final row = await _client
+          .from('project_summary')
+          .select()
+          .eq('project_id', projectId)
+          .single();
+      return ProjectSummary.fromJson(row);
+    });
+  }
+
   /// Links for all cover photos with one request, valid for one hour.
   /// A missing file gets no link.
   Future<Map<String, String>> _signedUrls(List<String> paths) async {
