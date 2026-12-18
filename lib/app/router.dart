@@ -8,6 +8,7 @@ import '../models/profile.dart';
 import '../ui/coming_soon/coming_soon_screen.dart';
 import '../ui/login/login_screen.dart';
 import '../ui/new_task/new_task_screen.dart';
+import '../ui/project_overview/project_overview_screen.dart';
 import '../ui/projects/projects_screen.dart';
 import '../ui/room_types/room_types_screen.dart';
 import '../ui/work_plan/work_plan_screen.dart';
@@ -87,13 +88,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'room-types',
                     builder: (context, state) => const RoomTypesScreen(),
                   ),
-                  // Temporary: the project overview comes in #21.
                   GoRoute(
                     path: ':id',
-                    builder: (context, state) => Scaffold(
-                      appBar: AppBar(),
-                      body: const Center(child: Text('Project overview')),
-                    ),
+                    builder: (context, state) {
+                      final id = state.pathParameters['id']!;
+                      return ProjectOverviewScreen(
+                        projectId: id,
+                        onOpenWorkPlan: (name) =>
+                            context.push(AppRoutes.workPlan(id), extra: name),
+                        // Reporting and listing defects come in #25.
+                        onOpenDefects: () => context.go(AppRoutes.defects),
+                      );
+                    },
                   ),
                   GoRoute(
                     path: ':id/work-plan',

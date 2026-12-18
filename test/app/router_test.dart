@@ -18,6 +18,7 @@ import 'package:gradim/repositories/task_repository.dart';
 import 'package:gradim/ui/coming_soon/coming_soon_screen.dart';
 import 'package:gradim/ui/login/login_screen.dart';
 import 'package:gradim/ui/new_task/new_task_screen.dart';
+import 'package:gradim/ui/project_overview/project_overview_screen.dart';
 import 'package:gradim/ui/projects/projects_screen.dart';
 import 'package:gradim/ui/work_plan/work_plan_screen.dart';
 
@@ -45,9 +46,12 @@ Widget _appWith(
       authRepositoryProvider.overrideWithValue(auth),
       roomTypeRepositoryProvider.overrideWithValue(_FakeRoomTypeRepository()),
       projectRepositoryProvider.overrideWithValue(
-        FakeProjectRepository([
-          Success([liman]),
-        ]),
+        FakeProjectRepository(
+          [
+            Success([liman]),
+          ],
+          summaries: [Success(liman)],
+        ),
       ),
       phaseRepositoryProvider.overrideWithValue(
         phases ?? FakePhaseRepository(),
@@ -114,7 +118,7 @@ void main() {
     await tester.tap(find.text('Liman 4'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Project overview'), findsOneWidget);
+    expect(find.byType(ProjectOverviewScreen), findsOneWidget);
   });
 
   testWidgets('a saved session opens Projects right away', (tester) async {
@@ -134,7 +138,7 @@ void main() {
 
     await tester.tap(find.text('Liman 4'));
     await tester.pumpAndSettle();
-    expect(find.text('Project overview'), findsOneWidget);
+    expect(find.byType(ProjectOverviewScreen), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -146,7 +150,7 @@ void main() {
     expect(auth.signOutCalls, 1);
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(ProjectsScreen, skipOffstage: false), findsNothing);
-    expect(find.text('Project overview', skipOffstage: false), findsNothing);
+    expect(find.byType(ProjectOverviewScreen, skipOffstage: false), findsNothing);
     expect(find.byType(BackButton), findsNothing);
   });
 
@@ -228,13 +232,13 @@ void main() {
 
       await tester.tap(find.text('Liman 4'));
       await tester.pumpAndSettle();
-      expect(find.text('Project overview'), findsOneWidget);
+      expect(find.byType(ProjectOverviewScreen), findsOneWidget);
 
       await _openTab(tester, 'Calendar');
-      expect(find.text('Project overview'), findsNothing);
+      expect(find.byType(ProjectOverviewScreen), findsNothing);
 
       await _openTab(tester, 'Projects');
-      expect(find.text('Project overview'), findsOneWidget);
+      expect(find.byType(ProjectOverviewScreen), findsOneWidget);
     });
 
     testWidgets('tapping the open tab goes back to its first screen', (
@@ -249,7 +253,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openTab(tester, 'Projects');
 
-      expect(find.text('Project overview'), findsNothing);
+      expect(find.byType(ProjectOverviewScreen), findsNothing);
       expect(find.byType(ProjectsScreen), findsOneWidget);
     });
 
@@ -276,14 +280,14 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(ComingSoonScreen, skipOffstage: false), findsNothing);
       expect(
-        find.text('Project overview', skipOffstage: false),
+        find.byType(ProjectOverviewScreen, skipOffstage: false),
         findsNothing,
       );
 
       await _signIn(tester);
 
       expect(find.byType(ProjectsScreen), findsOneWidget);
-      expect(find.text('Project overview'), findsNothing);
+      expect(find.byType(ProjectOverviewScreen), findsNothing);
     });
 
     testWidgets('buttons and tabs are at least 48 dp', (tester) async {
