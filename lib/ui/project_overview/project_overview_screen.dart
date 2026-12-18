@@ -8,18 +8,21 @@ import '../../models/project_summary.dart';
 import '../core/app_card.dart';
 import '../core/error_state.dart';
 import '../core/loading_state.dart';
+import '../core/progress_line.dart';
 import '../core/screen_header.dart';
 import '../core/status_badge.dart';
 import 'project_overview_view_model.dart';
 
-/// Screen 03: the state of one project, with shortcuts to its work plan and
-/// defects.
+/// Screen 03: the state of one project, with shortcuts to its work plan,
+/// defects, material and calendar.
 class ProjectOverviewScreen extends ConsumerWidget {
   const ProjectOverviewScreen({
     super.key,
     required this.projectId,
     required this.onOpenWorkPlan,
     required this.onOpenDefects,
+    required this.onOpenMaterial,
+    required this.onOpenCalendar,
   });
 
   final String projectId;
@@ -29,6 +32,12 @@ class ProjectOverviewScreen extends ConsumerWidget {
 
   /// Opens the defects: reporting one and the list of open defects.
   final VoidCallback onOpenDefects;
+
+  /// Opens the material (requesting it and the overview).
+  final VoidCallback onOpenMaterial;
+
+  /// Opens the calendar (a new appointment).
+  final VoidCallback onOpenCalendar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,6 +64,8 @@ class ProjectOverviewScreen extends ConsumerWidget {
             onRefresh: viewModel.reload,
             onOpenWorkPlan: () => onOpenWorkPlan(value.name),
             onOpenDefects: onOpenDefects,
+            onOpenMaterial: onOpenMaterial,
+            onOpenCalendar: onOpenCalendar,
           ),
           Failed(:final failure) => ErrorState(
             failure: failure,
@@ -84,20 +95,26 @@ String _subtitle(ProjectSummary project) {
   return '$type · ${project.address}';
 }
 
-/// The content when the project has loaded: progress card, two shortcuts and
-/// the open defects tile. Pulling down reloads it.
+/// Shown where there is no data yet (finance, requests, appointments).
+const _noValue = '–';
+
+/// The content when the project has loaded. Pulling down reloads it.
 class _Overview extends StatelessWidget {
   const _Overview({
     required this.project,
     required this.onRefresh,
     required this.onOpenWorkPlan,
     required this.onOpenDefects,
+    required this.onOpenMaterial,
+    required this.onOpenCalendar,
   });
 
   final ProjectSummary project;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenWorkPlan;
   final VoidCallback onOpenDefects;
+  final VoidCallback onOpenMaterial;
+  final VoidCallback onOpenCalendar;
 
   @override
   Widget build(BuildContext context) {
@@ -108,18 +125,10 @@ class _Overview extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          _ProgressCard(project: project),
+          _ProgressCard(project: project, onTap: onOpenWorkPlan),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(
-                child: _ShortcutTile(
-                  leading: const Text('📋', style: TextStyle(fontSize: 26)),
-                  label: 'Work plan',
-                  onTap: onOpenWorkPlan,
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: _ShortcutTile(
                   leading: _warningIcon(26),
@@ -127,31 +136,72 @@ class _Overview extends StatelessWidget {
                   onTap: onOpenDefects,
                 ),
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ShortcutTile(
+                  leading: const Text('📦', style: TextStyle(fontSize: 26)),
+                  label: 'Request material',
+                  onTap: onOpenMaterial,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ShortcutTile(
+                  leading: const Text('📊', style: TextStyle(fontSize: 26)),
+                  label: 'Material overview',
+                  onTap: onOpenMaterial,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ShortcutTile(
+                  leading: const Text('📅', style: TextStyle(fontSize: 26)),
+                  label: 'New appointment',
+                  onTap: onOpenCalendar,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          AppCard(
-            onTap: onOpenDefects,
-            child: Row(
-              children: [
-                _warningIcon(24),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Open defects',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Text(
-                  '${project.openDefects}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: AppColors.muted),
-              ],
+          const _FinanceCard(),
+          const SizedBox(height: 16),
+          const Text(
+            'OPEN',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: AppColors.muted,
             ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _OpenTile(
+                  dotColor: AppColors.red,
+                  value: '${project.openDefects}',
+                  label: 'defects',
+                  onTap: onOpenDefects,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: _OpenTile(
+                  dotColor: Color(0xFFF59E0B),
+                  value: _noValue,
+                  label: 'requests',
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: _OpenTile(
+                  dotColor: Color(0xFF3B82F6),
+                  value: _noValue,
+                  label: 'appointments today',
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -159,10 +209,12 @@ class _Overview extends StatelessWidget {
   }
 }
 
+/// Progress ring and counters. Tapping the card opens the work plan.
 class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({required this.project});
+  const _ProgressCard({required this.project, required this.onTap});
 
   final ProjectSummary project;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +222,7 @@ class _ProgressCard extends StatelessWidget {
     final late = project.overdueTasks;
 
     return AppCard(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -233,13 +286,31 @@ class _ProgressCard extends StatelessWidget {
               ),
             ],
           ),
-          if (late > 0) ...[
-            const SizedBox(height: 12),
-            StatusBadge(
-              late == 1 ? '1 task late' : '$late tasks late',
-              tone: BadgeTone.red,
-            ),
-          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (late > 0)
+                StatusBadge(
+                  late == 1 ? '1 task late' : '$late tasks late',
+                  tone: BadgeTone.red,
+                ),
+              const Spacer(),
+              // Shows that the whole card can be tapped.
+              const Text(
+                'Work plan',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.orange,
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppColors.orange,
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -257,9 +328,16 @@ class _Counter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.muted)),
+          // A long label is cut instead of overflowing the row.
+          Expanded(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.muted),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
         ],
       ),
@@ -282,15 +360,103 @@ class _ShortcutTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
       child: Column(
         children: [
           // The same height for an emoji and for an icon.
           SizedBox(height: 32, child: Center(child: leading)),
           const SizedBox(height: 6),
+          // Two lines for every label, so the tiles are equally high.
+          SizedBox(
+            height: 32,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Finance of the project. There is no data for it yet, so the values are "–".
+class _FinanceCard extends StatelessWidget {
+  const _FinanceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            'Project finance',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          SizedBox(height: 8),
+          _Counter(label: 'Agreed with contractors', value: _noValue),
+          _Counter(label: 'Paid for completed tasks', value: _noValue),
+          _Counter(label: 'Material (spent)', value: _noValue),
+          SizedBox(height: 8),
+          ProgressLine(value: 0, showPercent: false),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small tile of the OPEN row: a coloured dot, a number and what it counts.
+class _OpenTile extends StatelessWidget {
+  const _OpenTile({
+    required this.dotColor,
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final Color dotColor;
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          // Room for two lines, so the three tiles are equally high.
+          SizedBox(
+            height: 32,
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
           ),
         ],
       ),

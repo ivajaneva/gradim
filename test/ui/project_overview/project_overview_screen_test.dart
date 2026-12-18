@@ -10,11 +10,13 @@ import 'package:gradim/ui/project_overview/project_overview_screen.dart';
 import '../../fakes/fake_project_repository.dart';
 
 /// The screen with a fake repository. [summaries] are the results of
-/// fetchSummary, one by one. [workPlans] and [defects] record the taps.
+/// fetchSummary, one by one. The lists record the taps on the shortcuts.
 Widget _screenWith(
   List<Result<ProjectSummary>> summaries, {
   List<String>? workPlans,
   List<String>? defects,
+  List<String>? materials,
+  List<String>? calendars,
 }) {
   return ProviderScope(
     overrides: [
@@ -27,6 +29,8 @@ Widget _screenWith(
         projectId: 'liman',
         onOpenWorkPlan: (name) => workPlans?.add(name),
         onOpenDefects: () => defects?.add('opened'),
+        onOpenMaterial: () => materials?.add('opened'),
+        onOpenCalendar: () => calendars?.add('opened'),
       ),
     ),
   );
@@ -55,8 +59,20 @@ void main() {
     expect(find.text('In progress'), findsOneWidget);
     expect(find.text('Not started'), findsOneWidget);
     expect(find.text('2 tasks late'), findsOneWidget);
-    expect(find.text('Open defects'), findsOneWidget);
+    expect(find.text('OPEN'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
+    expect(find.text('defects'), findsOneWidget);
+  });
+
+  testWidgets('shows "–" where there is no data yet', (tester) async {
+    await tester.pumpWidget(_screenWith([Success(liman)]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Project finance'), findsOneWidget);
+    expect(find.text('requests'), findsOneWidget);
+    expect(find.text('appointments today'), findsOneWidget);
+    // Three finance rows, requests and appointments today.
+    expect(find.text('–'), findsNWidgets(5));
   });
 
   testWidgets('a project without late tasks has no late badge', (tester) async {
@@ -84,17 +100,17 @@ void main() {
     expect(find.textContaining('late'), findsNothing);
   });
 
-  testWidgets('the Work plan shortcut gives the project name', (tester) async {
+  testWidgets('a tap on the progress card opens the work plan', (tester) async {
     final workPlans = <String>[];
     await tester.pumpWidget(_screenWith([Success(liman)], workPlans: workPlans));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Work plan'));
+    await tester.tap(find.text('25%'));
 
     expect(workPlans, ['Liman 4']);
   });
 
-  testWidgets('Report defect and the open defects tile open the defects', (
+  testWidgets('Report defect and the defects tile open the defects', (
     tester,
   ) async {
     final defects = <String>[];
@@ -102,9 +118,32 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Report defect'));
-    await tester.tap(find.text('Open defects'));
+    // The OPEN row can be below the visible part of the list.
+    await tester.ensureVisible(find.text('defects'));
+    await tester.tap(find.text('defects'));
 
     expect(defects, hasLength(2));
+  });
+
+  testWidgets('the material shortcuts open the material', (tester) async {
+    final materials = <String>[];
+    await tester.pumpWidget(_screenWith([Success(liman)], materials: materials));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Request material'));
+    await tester.tap(find.text('Material overview'));
+
+    expect(materials, hasLength(2));
+  });
+
+  testWidgets('New appointment opens the calendar', (tester) async {
+    final calendars = <String>[];
+    await tester.pumpWidget(_screenWith([Success(liman)], calendars: calendars));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New appointment'));
+
+    expect(calendars, ['opened']);
   });
 
   testWidgets('a project that is not there shows a message', (tester) async {
@@ -112,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Project not found.'), findsOneWidget);
-    expect(find.text('Work plan'), findsNothing);
+    expect(find.text('25%'), findsNothing);
   });
 
   testWidgets('Retry loads the project again after an error', (tester) async {

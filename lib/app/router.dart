@@ -98,6 +98,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                             context.push(AppRoutes.workPlan(id), extra: name),
                         // Reporting and listing defects come in #25.
                         onOpenDefects: () => context.go(AppRoutes.defects),
+                        // Material and appointments are not in the prototype.
+                        onOpenMaterial: () => context.go(AppRoutes.material),
+                        onOpenCalendar: () => context.go(AppRoutes.calendar),
                       );
                     },
                   ),
