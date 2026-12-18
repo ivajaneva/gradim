@@ -29,6 +29,7 @@ class AppRoutes {
   static const contractors = '/contractors';
 
   static const roomTypes = '/projects/room-types';
+  static const newProject = '/projects/new';
 
   static String project(String projectId) => '/projects/$projectId';
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
@@ -87,6 +88,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'room-types',
                     builder: (context, state) => const RoomTypesScreen(),
+                  ),
+                  // Creating a project is not in the prototype. Before ':id',
+                  // so that 'new' is not taken for a project id.
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const ComingSoonScreen(
+                      title: 'New project',
+                      icon: Icons.add_business_outlined,
+                    ),
                   ),
                   GoRoute(
                     path: ':id',

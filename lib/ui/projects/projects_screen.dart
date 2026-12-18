@@ -24,10 +24,11 @@ class ProjectsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(projectsViewModelProvider);
     final viewModel = ref.read(projectsViewModelProvider.notifier);
-    final name = switch (state.value) {
-      Success(:final value) => value.profile.fullName,
+    final data = switch (state.value) {
+      Success(:final value) => value,
       _ => null,
     };
+    final name = data?.profile.fullName;
 
     return Scaffold(
       appBar: AppBar(
@@ -52,6 +53,19 @@ class ProjectsScreen extends ConsumerWidget {
               ),
           ],
         ),
+        // Room for the statistics, so the header does not jump when they appear.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(_statisticsHeight),
+          child: data == null
+              ? const SizedBox.shrink()
+              : _Statistics(
+                  projects: data.projects.length,
+                  openDefects: data.projects.fold(
+                    0,
+                    (sum, project) => sum + project.openDefects,
+                  ),
+                ),
+        ),
         actions: [
           PopupMenuButton<void>(
             tooltip: 'Menu',
@@ -70,6 +84,19 @@ class ProjectsScreen extends ConsumerWidget {
           const SizedBox(width: 8),
         ],
       ),
+      // Only a director creates projects.
+      floatingActionButton: data != null && data.profile.isDirector
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push(AppRoutes.newProject),
+              backgroundColor: AppColors.orange,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: const Text(
+                'New project',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            )
+          : null,
       body: state.when(
         loading: () => const LoadingState(),
         error: (_, _) =>
@@ -89,6 +116,100 @@ class ProjectsScreen extends ConsumerWidget {
   }
 }
 
+const _statisticsHeight = 92.0;
+
+/// Three tiles in the dark header: projects, open defects and requests.
+/// There is no data for requests yet, so it shows "–".
+class _Statistics extends StatelessWidget {
+  const _Statistics({required this.projects, required this.openDefects});
+
+  final int projects;
+  final int openDefects;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: _StatTile(
+              value: '$projects',
+              label: 'projects',
+              background: const Color(0xFF2E3445),
+              valueColor: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _StatTile(
+              value: '$openDefects',
+              label: 'open defects',
+              background: const Color(0xFF2E3445),
+              valueColor: const Color(0xFFFF6B4A),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: _StatTile(
+              value: '–',
+              label: 'requests',
+              background: Color(0xFF5A3418),
+              valueColor: AppColors.orange,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.value,
+    required this.label,
+    required this.background,
+    required this.valueColor,
+  });
+
+  final String value;
+  final String label;
+  final Color background;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: _statisticsHeight - 16,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: valueColor,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProjectList extends StatelessWidget {
   const _ProjectList(this.projects, {required this.onRefresh});
 
@@ -101,7 +222,8 @@ class _ProjectList extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        // The bottom padding keeps the last card free of the New project button.
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
           const Padding(
             padding: EdgeInsets.only(bottom: 12),

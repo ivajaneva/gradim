@@ -120,6 +120,8 @@ void main() {
     await tester.tap(find.text('Report defect'));
     // The OPEN row can be below the visible part of the list.
     await tester.ensureVisible(find.text('defects'));
+    // The list moves only after the next frame.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('defects'));
 
     expect(defects, hasLength(2));

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gradim/core/result/failure.dart';
 import 'package:gradim/core/result/result.dart';
+import 'package:gradim/models/profile.dart';
 import 'package:gradim/models/project_summary.dart';
 import 'package:gradim/repositories/auth_repository.dart';
 import 'package:gradim/repositories/project_repository.dart';
@@ -12,11 +13,14 @@ import '../../fakes/fake_auth_repository.dart';
 import '../../fakes/fake_project_repository.dart';
 
 /// The screen with fake repositories instead of the real ones.
-Widget _screenWith(List<Result<List<ProjectSummary>>> results) {
+Widget _screenWith(
+  List<Result<List<ProjectSummary>>> results, {
+  FakeAuthRepository? auth,
+}) {
   return ProviderScope(
     overrides: [
       authRepositoryProvider.overrideWithValue(
-        FakeAuthRepository(signedInAs: 'director-id'),
+        auth ?? FakeAuthRepository(signedInAs: 'director-id'),
       ),
       projectRepositoryProvider.overrideWithValue(
         FakeProjectRepository(results),
@@ -80,6 +84,59 @@ void main() {
     expect(find.text('25%'), findsOneWidget);
     expect(find.text('Phase: Tiling'), findsOneWidget);
     expect(find.text('1 engineer'), findsOneWidget);
+  });
+
+  testWidgets('the header shows the statistics', (tester) async {
+    await tester.pumpWidget(
+      _screenWith([
+        Success([liman]),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    // One project with 12 open defects; there is no data for requests.
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('projects'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('open defects'), findsOneWidget);
+    expect(find.text('–'), findsOneWidget);
+    expect(find.text('requests'), findsOneWidget);
+  });
+
+  testWidgets('a director sees the New project button', (tester) async {
+    await tester.pumpWidget(
+      _screenWith([
+        Success([liman]),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('New project'), findsOneWidget);
+  });
+
+  testWidgets('an engineer does not see the New project button', (
+    tester,
+  ) async {
+    final engineer = FakeAuthRepository(
+      signedInAs: 'engineer-id',
+      profileResult: const Success(
+        Profile(
+          id: 'engineer-id',
+          fullName: 'Ana Horvat',
+          role: UserRole.engineer,
+          companyId: 'company-id',
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      _screenWith([
+        Success([liman]),
+      ], auth: engineer),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Liman 4'), findsOneWidget);
+    expect(find.text('New project'), findsNothing);
   });
 
   testWidgets('shows a message when there are no projects', (tester) async {

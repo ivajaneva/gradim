@@ -121,6 +121,22 @@ void main() {
     expect(find.byType(ProjectOverviewScreen), findsOneWidget);
   });
 
+  testWidgets('the New project button opens Coming soon', (tester) async {
+    await tester.pumpWidget(
+      _appWith(FakeAuthRepository(signedInAs: 'director-id')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New project'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.widget<ComingSoonScreen>(
+      find.byType(ComingSoonScreen),
+    );
+    expect(screen.title, 'New project');
+    expect(find.text('Coming soon'), findsOneWidget);
+  });
+
   testWidgets('a saved session opens Projects right away', (tester) async {
     await tester.pumpWidget(
       _appWith(FakeAuthRepository(signedInAs: 'director-id')),
