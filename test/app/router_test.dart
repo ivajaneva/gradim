@@ -6,6 +6,7 @@ import 'package:gradim/app/gradim_app.dart';
 import 'package:gradim/app/router.dart';
 import 'package:gradim/core/result/failure.dart';
 import 'package:gradim/core/result/result.dart';
+import 'package:gradim/models/defect.dart';
 import 'package:gradim/models/project_phase.dart';
 import 'package:gradim/models/project_summary.dart';
 import 'package:gradim/models/room_type.dart';
@@ -14,13 +15,17 @@ import 'package:gradim/models/task_summary.dart';
 import 'package:gradim/repositories/auth_repository.dart';
 import 'package:gradim/repositories/building_repository.dart';
 import 'package:gradim/repositories/contractor_repository.dart';
+import 'package:gradim/repositories/defect_repository.dart';
 import 'package:gradim/repositories/phase_repository.dart';
 import 'package:gradim/repositories/photo_repository.dart';
 import 'package:gradim/repositories/project_repository.dart';
 import 'package:gradim/repositories/room_type_repository.dart';
 import 'package:gradim/repositories/task_repository.dart';
 import 'package:gradim/ui/coming_soon/coming_soon_screen.dart';
+import 'package:gradim/ui/defect_details/defect_details_screen.dart';
+import 'package:gradim/ui/defects/defects_screen.dart';
 import 'package:gradim/ui/login/login_screen.dart';
+import 'package:gradim/ui/new_defect/new_defect_screen.dart';
 import 'package:gradim/ui/new_task/new_task_screen.dart';
 import 'package:gradim/ui/project_overview/project_overview_screen.dart';
 import 'package:gradim/ui/projects/projects_screen.dart';
@@ -32,6 +37,7 @@ import 'package:gradim/ui/work_plan/work_plan_view_model.dart';
 import '../fakes/fake_auth_repository.dart';
 import '../fakes/fake_building_repository.dart';
 import '../fakes/fake_contractor_repository.dart';
+import '../fakes/fake_defect_repository.dart';
 import '../fakes/fake_phase_repository.dart';
 import '../fakes/fake_photo_repository.dart';
 import '../fakes/fake_project_repository.dart';
@@ -49,6 +55,7 @@ Widget _appWith(
   FakePhaseRepository? phases,
   FakeTaskRepository? tasks,
   FakeProjectRepository? projects,
+  FakeDefectRepository? defects,
 }) {
   return ProviderScope(
     overrides: [
@@ -71,6 +78,9 @@ Widget _appWith(
       buildingRepositoryProvider.overrideWithValue(FakeBuildingRepository()),
       contractorRepositoryProvider.overrideWithValue(
         FakeContractorRepository(),
+      ),
+      defectRepositoryProvider.overrideWithValue(
+        defects ?? FakeDefectRepository(),
       ),
     ],
     child: const GradimApp(),
@@ -107,6 +117,7 @@ void main() {
     const title = 'Entire building – Excavation';
     late FakeTaskRepository tasks;
     late FakePhaseRepository phases;
+    late FakeDefectRepository defects;
 
     void setStatus(TaskStatus status) {
       final summary = TaskSummary(
@@ -141,6 +152,7 @@ void main() {
         ),
       ]);
       setStatus(TaskStatus.notStarted);
+      defects = FakeDefectRepository();
     });
 
     Future<void> open(
@@ -154,6 +166,7 @@ void main() {
           phases: phases,
           tasks: tasks,
           projects: projects,
+          defects: defects,
         ),
       );
       await tester.pumpAndSettle();
@@ -163,6 +176,7 @@ void main() {
 
     Future<void> tap(WidgetTester tester, String label) async {
       await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
@@ -254,29 +268,97 @@ void main() {
     );
 
     testWidgets(
-      'defect actions stay on the current screen without completing the task',
+      'defect actions open the defect form for the task, without the tabs',
       (tester) async {
         await open(tester, AppRoutes.taskDetails(project, task));
         await tap(tester, 'Report defect');
-        expect(
-          find.text('Defect reporting is not available yet.'),
-          findsOneWidget,
-        );
-        await tester.pump(const Duration(seconds: 5));
+        var form = tester.widget<NewDefectScreen>(find.byType(NewDefectScreen));
+        expect((form.projectId, form.taskId), (project, task));
+        expect(form.projectName, 'Liman 4');
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.text(title), findsOneWidget);
+        await tester.pageBack();
         await tester.pumpAndSettle();
+        expect(find.byType(TaskDetailsScreen), findsOneWidget);
+
         await tap(tester, 'Mark complete');
         await tap(tester, 'Have comments');
+        form = tester.widget<NewDefectScreen>(find.byType(NewDefectScreen));
+        expect((form.projectId, form.taskId), (project, task));
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         expect(find.byType(TaskCompletionScreen), findsOneWidget);
-        expect(
-          find.text('Defect reporting is not available yet.'),
-          findsOneWidget,
-        );
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(find.text('Not started'), findsOneWidget);
         expect(tasks.updates, isEmpty);
+        expect(defects.reports, isEmpty);
       },
     );
+
+    testWidgets('a saved defect refreshes the Defects tab', (tester) async {
+      await open(tester, AppRoutes.defects);
+      expect(find.byType(DefectsScreen), findsOneWidget);
+      expect(defects.fetchRequests, [null]);
+
+      await open(tester, AppRoutes.taskDetails(project, task));
+      await tap(tester, 'Report defect');
+      await tester.enterText(find.byType(TextFormField), 'Cracked tile');
+      await tap(tester, 'Save defect');
+
+      expect(find.byType(NewDefectScreen), findsNothing);
+      expect(find.byType(TaskDetailsScreen), findsOneWidget);
+      expect(defects.reports.single.$1.taskId, task);
+      defects.lists[null] = Success([testDefect(note: 'Cracked tile')]);
+      await _openTab(tester, 'Defects');
+      expect(find.text('Cracked tile'), findsOneWidget);
+    });
+
+    testWidgets('the task shows its open defects, which open their details', (
+      tester,
+    ) async {
+      final defect = testDefect(projectId: project, note: 'Cracked tile');
+      defects.taskLists[task] = Success([
+        defect,
+        testDefect(id: 'done', status: DefectStatus.resolved),
+      ]);
+      defects.details[defect.id] = Success(testDetail(summary: defect));
+
+      await open(tester, AppRoutes.taskDetails(project, task));
+      expect(find.text('1 open defect'), findsOneWidget);
+      await tap(tester, 'Cracked tile');
+
+      final screen = tester.widget<DefectDetailsScreen>(
+        find.byType(DefectDetailsScreen),
+      );
+      expect((screen.defectId, screen.projectId), (defect.id, project));
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      defects.taskLists[task] = const Success([]);
+      defects.details[defect.id] = Success(
+        testDetail(
+          summary: testDefect(
+            projectId: project,
+            status: DefectStatus.reported,
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Mark reported'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(DefectDetailsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tap(tester, 'Mark reported');
+      expect(defects.statusChanges.single.$3, DefectStatus.reported);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetailsScreen), findsOneWidget);
+    });
 
     testWidgets(
       'a direct completion link stays open on failure and returns after retry',
@@ -343,6 +425,47 @@ void main() {
     expect(find.byType(ProjectOverviewScreen), findsOneWidget);
   });
 
+  testWidgets('the project overview opens the defect form and the list', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _appWith(FakeAuthRepository(signedInAs: 'director-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Liman 4'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Report defect'));
+    await tester.pumpAndSettle();
+    final form = tester.widget<NewDefectScreen>(find.byType(NewDefectScreen));
+    expect(
+      (form.projectId, form.taskId, form.projectName),
+      ('liman', null, 'Liman 4'),
+    );
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('defects'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ProjectOverviewScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('defects'));
+    await tester.pumpAndSettle();
+    final list = tester.widget<DefectsScreen>(find.byType(DefectsScreen));
+    expect((list.projectId, list.projectName), ('liman', 'Liman 4'));
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectOverviewScreen), findsOneWidget);
+  });
+
   testWidgets('the New project button opens Coming soon', (tester) async {
     await tester.pumpWidget(
       _appWith(FakeAuthRepository(signedInAs: 'director-id')),
@@ -388,7 +511,10 @@ void main() {
     expect(auth.signOutCalls, 1);
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(ProjectsScreen, skipOffstage: false), findsNothing);
-    expect(find.byType(ProjectOverviewScreen, skipOffstage: false), findsNothing);
+    expect(
+      find.byType(ProjectOverviewScreen, skipOffstage: false),
+      findsNothing,
+    );
     expect(find.byType(BackButton), findsNothing);
   });
 
@@ -451,7 +577,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final label in ['Calendar', 'Defects', 'Material', 'Contractors']) {
+      for (final label in ['Calendar', 'Material', 'Contractors']) {
         await _openTab(tester, label);
 
         final screen = tester.widget<ComingSoonScreen>(
@@ -460,6 +586,56 @@ void main() {
         expect(screen.title, label);
         expect(find.text('Coming soon'), findsOneWidget);
       }
+    });
+
+    testWidgets('the Defects tab lists the defects of all projects', (
+      tester,
+    ) async {
+      final defects = FakeDefectRepository();
+      defects.lists[null] = Success([testDefect(projectName: 'Zlatibor')]);
+      await tester.pumpWidget(
+        _appWith(
+          FakeAuthRepository(signedInAs: 'director-id'),
+          defects: defects,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _openTab(tester, 'Defects');
+
+      final screen = tester.widget<DefectsScreen>(find.byType(DefectsScreen));
+      expect(screen.projectId, isNull);
+      expect(find.text('All projects · 1 active'), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+    });
+
+    testWidgets('a defect in the Defects tab opens its details there', (
+      tester,
+    ) async {
+      final defects = FakeDefectRepository();
+      final defect = testDefect(note: 'Cracked tile');
+      defects.lists[null] = Success([defect]);
+      defects.details[defect.id] = Success(testDetail(summary: defect));
+      await tester.pumpWidget(
+        _appWith(
+          FakeAuthRepository(signedInAs: 'director-id'),
+          defects: defects,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openTab(tester, 'Defects');
+
+      await tester.tap(find.text('Cracked tile'));
+      await tester.pumpAndSettle();
+
+      final screen = tester.widget<DefectDetailsScreen>(
+        find.byType(DefectDetailsScreen),
+      );
+      expect((screen.defectId, screen.projectId), (defect.id, null));
+      expect(find.text('GR-001'), findsOneWidget);
+      await _openTab(tester, 'Projects');
+      await _openTab(tester, 'Defects');
+      expect(find.byType(DefectDetailsScreen), findsOneWidget);
     });
 
     testWidgets('each tab remembers where the user was', (tester) async {
@@ -667,5 +843,44 @@ void main() {
 
     expect(find.byType(WorkPlanScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('project defects stay in the Projects tab', (tester) async {
+    final defects = FakeDefectRepository();
+    defects.lists['project-a'] = Success([testDefect()]);
+    await tester.pumpWidget(
+      _appWith(FakeAuthRepository(signedInAs: 'director-id'), defects: defects),
+    );
+    await tester.pumpAndSettle();
+
+    _container(tester)
+        .read(routerProvider)
+        .go(AppRoutes.projectDefects('project-a'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.widget<DefectsScreen>(find.byType(DefectsScreen));
+    expect(screen.projectId, 'project-a');
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Liman 4 · 1 active'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectsScreen), findsOneWidget);
+  });
+
+  test('the defect form path carries the task', () {
+    expect(AppRoutes.newDefect('p'), '/projects/p/defects/new');
+    expect(
+      AppRoutes.newDefect('p', taskId: 't'),
+      '/projects/p/defects/new?task=t',
+    );
+  });
+
+  test('defect details stay in the tab they were opened from', () {
+    expect(AppRoutes.defectDetails('d'), '/defects/d');
+    expect(
+      AppRoutes.defectDetails('d', projectId: 'p'),
+      '/projects/p/defects/d',
+    );
   });
 }
