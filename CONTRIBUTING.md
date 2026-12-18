@@ -64,7 +64,7 @@ The same access and review requirements apply to `main` and `dev`.
 
 - Direct pushes, force pushes, and deletion are prohibited on protected branches.
 - Changes require a PR with at least one approval from another team member.
-- Before merging, the `flutter-checks` CI check must pass and the PR branch must be up to date with its target branch.
+- Before merging, both required CI checks (`flutter-checks` and `supabase-tests`) must pass and the PR branch must be up to date with its target branch.
 - Automatic dismissal of stale approvals is disabled on both `main` and `dev`. Resolve all review conversations before merging.
 - After approval, branch updates, simple conflict resolutions, and minor non-functional corrections can proceed without another review. New functionality, critical changes, and conflict resolutions that affect application logic require another review and approval.
 - `dev` allows only **Squash merge**. `main` allows only **Merge commit**.
@@ -86,6 +86,8 @@ The [Gradim Flutter CI](.github/workflows/flutter-ci.yml) workflow runs on pushe
 3. `flutter test` runs the application tests.
 4. `flutter build apk --debug` builds an APK for testing on Android.
 5. GitHub Actions keeps `app-debug.apk` as the `gradim-debug-apk` artifact for 30 days. Download it from the corresponding run in the **Actions** tab.
+
+The `supabase-tests` job starts a local Supabase stack and runs the pgTAP database tests and photo Storage integration tests.
 
 ## Releases and hotfixes
 

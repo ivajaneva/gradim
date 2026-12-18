@@ -8,6 +8,7 @@ import '../../models/task_summary.dart';
 import '../core/app_card.dart';
 import '../core/empty_state.dart';
 import '../core/error_state.dart';
+import '../core/format_price.dart';
 import '../core/loading_state.dart';
 import '../core/screen_header.dart';
 import 'work_plan_view_model.dart';
@@ -405,7 +406,7 @@ class _TaskTile extends StatelessWidget {
       trailing: task.agreedPrice == null
           ? null
           : Text(
-              _formatPrice(task.agreedPrice!),
+              formatPrice(task.agreedPrice!),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -441,15 +442,6 @@ class _TaskStatusIndicator extends StatelessWidget {
       child: Icon(icon, color: color, size: 16),
     );
   }
-}
-
-String _formatPrice(double price) {
-  final parts = price.toStringAsFixed(2).split('.');
-  final grouped = parts.first.replaceAllMapped(
-    RegExp(r'\d(?=(\d{3})+$)'),
-    (match) => '${match[0]}.',
-  );
-  return parts.last == '00' ? grouped : '$grouped,${parts.last}';
 }
 
 String _messageFor(Failure failure) => switch (failure) {

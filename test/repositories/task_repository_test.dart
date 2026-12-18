@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gradim/core/result/failure.dart';
 import 'package:gradim/core/result/result.dart';
 import 'package:gradim/models/new_task.dart';
+import 'package:gradim/models/task_detail.dart';
 import 'package:gradim/models/task_summary.dart';
 import 'package:gradim/repositories/task_repository.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +24,86 @@ Map<String, dynamic> _task(int index) => {
 };
 
 void main() {
+  test(
+    'fetchDetail reads one overview row including the completion fields',
+    () async {
+      final requests = <http.Request>[];
+      final repo = TaskRepository(
+        mockSupabase(requests, [
+          (
+            200,
+            {
+              ..._task(1),
+              'created_at': '2026-01-01T10:00:00Z',
+              'completed_at': '2026-01-02T10:00:00Z',
+              'completion_note': 'Checked',
+            },
+          ),
+        ]),
+      );
+      final detail =
+          (await repo.fetchDetail('task-1') as Success<TaskDetail>).value;
+      expect(detail.summary.taskId, 'task-1');
+      expect(detail.completedAt, DateTime.utc(2026, 1, 2, 10));
+      expect(detail.completionNote, 'Checked');
+      expect(requests.single.url.path, '/rest/v1/task_overview');
+      expect(requests.single.url.queryParameters['task_id'], 'eq.task-1');
+    },
+  );
+
+  test(
+    'updates only status, then completes with a single patch per call',
+    () async {
+      final requests = <http.Request>[];
+      final repo = TaskRepository(
+        mockSupabase(requests, [
+          for (final status in [
+            'not_started',
+            'in_progress',
+            'completed',
+            'completed',
+          ])
+            (200, {'id': 't', 'status': status}),
+        ]),
+      );
+      expect(
+        await repo.updateStatus('t', TaskStatus.notStarted),
+        isA<Success<void>>(),
+      );
+      expect(
+        await repo.updateStatus('t', TaskStatus.inProgress),
+        isA<Success<void>>(),
+      );
+      expect(await repo.complete('t', note: 'Done'), isA<Success<void>>());
+      expect(await repo.complete('t'), isA<Success<void>>());
+      for (final r in requests) {
+        expect(r.method, 'PATCH');
+        expect(r.url.path, '/rest/v1/task');
+        expect(r.url.queryParameters['id'], 'eq.t');
+      }
+      expect(requests.map((r) => jsonDecode(r.body)), [
+        {'status': 'not_started'},
+        {'status': 'in_progress'},
+        {'status': 'completed', 'completion_note': 'Done'},
+        {'status': 'completed', 'completion_note': null},
+      ]);
+    },
+  );
+
+  test('rejects missing and mismatched update confirmations', () async {
+    final repo = TaskRepository(
+      mockSupabase([], [
+        (406, {'code': 'PGRST116', 'message': 'No row'}),
+        (200, {'id': 'other', 'status': 'completed'}),
+      ]),
+    );
+    expect(
+      (await repo.complete('t') as Failed<void>).failure,
+      Failure.notFound,
+    );
+    expect(await repo.complete('t'), isA<Failed<void>>());
+  });
+
   group('create', () {
     const taskId = '70000000-0000-0000-0000-000000000123';
     const ids = [

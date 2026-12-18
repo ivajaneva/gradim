@@ -10,8 +10,13 @@ import '../ui/login/login_screen.dart';
 import '../ui/new_task/new_task_screen.dart';
 import '../ui/project_overview/project_overview_screen.dart';
 import '../ui/projects/projects_screen.dart';
+import '../ui/projects/projects_view_model.dart';
 import '../ui/room_types/room_types_screen.dart';
+import '../ui/task_completion/task_completion_screen.dart';
+import '../ui/task_details/task_details_screen.dart';
+import '../ui/task_details/task_details_view_model.dart';
 import '../ui/work_plan/work_plan_screen.dart';
+import '../ui/work_plan/work_plan_view_model.dart';
 import 'app_shell.dart';
 import 'session.dart';
 
@@ -34,6 +39,10 @@ class AppRoutes {
   static String project(String projectId) => '/projects/$projectId';
   static String workPlan(String projectId) => '/projects/$projectId/work-plan';
   static String newTask(String projectId) => '${workPlan(projectId)}/new-task';
+  static String taskDetails(String projectId, String taskId) =>
+      '${workPlan(projectId)}/tasks/$taskId';
+  static String taskCompletion(String projectId, String taskId) =>
+      '${taskDetails(projectId, taskId)}/complete';
 }
 
 /// All screens of the app and their paths.
@@ -55,6 +64,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   // `parentNavigatorKey: rootNavigatorKey` covers the whole screen, without
   // the tabs (forms such as a new task).
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+  void refreshProgress(String projectId) {
+    ref.invalidate(workPlanViewModelProvider(projectId));
+    ref.invalidate(projectsViewModelProvider);
+    // #21: refresh the project overview here once available.
+  }
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -125,8 +140,64 @@ final routerProvider = Provider<GoRouter>((ref) {
                         AppRoutes.newTask(state.pathParameters['id']!),
                         extra: state.extra,
                       ),
+                      onOpenTask: (taskId) => context.push<bool>(
+                        AppRoutes.taskDetails(
+                          state.pathParameters['id']!,
+                          taskId,
+                        ),
+                        extra: state.extra,
+                      ),
                     ),
                     routes: [
+                      GoRoute(
+                        path: 'tasks/:taskId',
+                        builder: (context, state) {
+                          final projectId = state.pathParameters['id']!;
+                          final taskId = state.pathParameters['taskId']!;
+                          return TaskDetailsScreen(
+                            projectId: projectId,
+                            taskId: taskId,
+                            onStarted: () => refreshProgress(projectId),
+                            onMarkComplete: () async {
+                              final completed = await context.push<bool>(
+                                AppRoutes.taskCompletion(projectId, taskId),
+                                extra: state.extra,
+                              );
+                              // A cancelled form may have saved a photo before a failed update.
+                              if (context.mounted && completed != true) {
+                                ref.invalidate(
+                                  taskDetailsViewModelProvider(taskId),
+                                );
+                              }
+                            },
+                            onReportDefect: () =>
+                                _reportDefect(context, projectId, taskId),
+                          );
+                        },
+                        routes: [
+                          GoRoute(
+                            path: 'complete',
+                            parentNavigatorKey: rootNavigatorKey,
+                            builder: (context, state) {
+                              final projectId = state.pathParameters['id']!;
+                              final taskId = state.pathParameters['taskId']!;
+                              return TaskCompletionScreen(
+                                taskId: taskId,
+                                projectId: projectId,
+                                onCompleted: () {
+                                  ref.invalidate(
+                                    taskDetailsViewModelProvider(taskId),
+                                  );
+                                  refreshProgress(projectId);
+                                  context.pop(true);
+                                },
+                                onReportDefect: (id) =>
+                                    _reportDefect(context, projectId, id),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                       // A form covers the whole screen, without the tabs.
                       GoRoute(
                         path: 'new-task',
@@ -159,6 +230,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+// #25: open the defect form for projectId with taskId preselected.
+void _reportDefect(BuildContext context, String projectId, String taskId) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Defect reporting is not available yet.')),
+  );
+}
 
 /// A tab whose screens are not built yet.
 StatefulShellBranch _comingSoonBranch(String path, AppTab tab) {
