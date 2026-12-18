@@ -98,9 +98,23 @@ Po uspešnem zaključku se uporabnik vrne na zaslon 06. Ob spremembi statusa
 se osvežijo podrobnosti, števci faz v planu del in napredek na seznamu
 projektov. Osvežitev pregleda posameznega projekta je odvisna od #21.
 
-»Report defect« (06) in »Have comments« (07) uporabljata skupno vstopno
-točko za #25 z identifikatorjema projekta in naloge. Do takrat prikažeta
-obvestilo. Izbira »Have comments« ne zaključi naloge in ne naloži fotografije.
+»Report defect« (06) in »Have comments« (07) odpreta obrazec za prijavo
+napake (10) z že izbrano nalogo, na poti `/projects/:id/defects/new?task=<taskId>`.
+»Report defect« na pregledu projekta (03) odpre isti obrazec brez naloge.
+Obrazec prekrije spodnjo navigacijo. Izbira »Have comments« ne zaključi
+naloge in ne naloži fotografije. Po shranjeni napaki se osvežijo vsi seznami napak ter število odprtih
+napak na pregledu projekta in na seznamu projektov.
+
+Zavihek Napake prikaže seznam napak (12) vseh projektov uporabnika, z imenom
+projekta na vsaki kartici. Seznam napak enega projekta je na poti
+`/projects/:id/defects` v zavihku Projekti; odpre ga ploščica »odprte napake«
+na pregledu projekta (#21).
+
+Kartica napake odpre podrobnosti napake (13) v zavihku, iz katerega je odprta:
+`/defects/:defectId` v zavihku Napake ali `/projects/:id/defects/:defectId` v
+zavihku Projekti. Podrobnosti naloge (06) pod izvajalcem prikažejo neodpravljene
+napake naloge; vsaka odpre svoje podrobnosti. Po spremembi napake se osvežijo
+seznami napak in napake na nalogi.
 
 ## Pravice dostopa
 
@@ -112,14 +126,14 @@ security), zato enaka pravila veljajo za aplikacijo, REST API in shrambo.
 | Podatki | Direktor | Inženir | Drugi prijavljeni uporabniki, neprijavljeni |
 | --- | --- | --- | --- |
 | `company`, `profile`, `contractor` | svoje podjetje | svoje podjetje | nič |
-| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogledi `task_by_apartment`, `task_overview` in `project_summary` | vsi projekti podjetja | samo projekti, kjer je član | nič |
+| `project` in povezani podatki: `project_member`, `project_phase`, `floor`, `apartment`, `task`, `task_apartment`, `defect`, `defect_event`, `photo`, pogledi `task_by_apartment`, `task_overview`, `project_summary` in `defect_overview` | vsi projekti podjetja | samo projekti, kjer je član | nič |
 | `phase` (privzete faze), `room_type` | vse | vse | samo branje, tudi brez prijave |
 | `appointment`, `material`, `material_movement`, `material_request` | zaenkrat nič | zaenkrat nič | nič |
 
 - Članstvo v projektu drugega podjetja ne da nobenih pravic.
-- Pogleda `task_overview` in `project_summary` uporabljata `security_invoker = true`, zato pri branju veljajo
-  pravice klicatelja in pravila RLS izvornih tabel. Vloga `authenticated` ima na
-  pogledu samo pravico `SELECT`, vloga `anon` pa nima dostopa.
+- Pogledi `task_overview`, `project_summary` in `defect_overview` uporabljajo `security_invoker = true`,
+  zato pri branju veljajo pravice klicatelja in pravila RLS izvornih tabel. Vloga
+  `authenticated` ima na pogledih samo pravico `SELECT`, vloga `anon` pa nima dostopa.
 - Račun brez vrstice v `profile` (brez vloge in podjetja) ne vidi nobenih podatkov.
 - Fotografija, ki je povezana z nalogo in z napako, je vidna samo, če sta vidni obe.
 - Samostojna registracija je omogočena, vendar samostojno registriran račun
@@ -190,6 +204,34 @@ zabeleži in vrne prvotno napako. Ob nejasnem izidu preveri zapis po UUID.
 potrditi, datoteko ohrani in sporoči napako. Za prikaz uporabi podpisano
 povezavo z veljavnostjo ene ure.
 
+### Prijava napake (#25)
+
+Prijavljeni uporabniki prijavijo napako s klicem funkcije `public.report_defect`.
+V tabele `defect`, `defect_event` in `photo` (fotografije napak) ne morejo
+neposredno vstavljati vrstic. Funkcija sledi vzorcu `create_task`: lastnik je
+namenska vloga `gradim_defect_reporter`, ki se ne more prijaviti ali obiti
+pravil RLS, in ima ista pravila branja kot prijavljeni uporabniki. Pravila za
+vstavljanje veljajo samo za to vlogo.
+
+V eni transakciji funkcija shrani napako, prvi vnos v zgodovino (`open`) in,
+če je podan `p_photo_id`, vrstico v `photo` s potjo
+`<project_id>/defects/<photo_id>.jpg`. Ob kateri koli napaki se ne shrani nič.
+Ker vloga nima dostopa do sheme `auth`, prebere identiteto klicatelja s funkcijo
+`private.current_user_id()`.
+
+`DefectRepository.report` najprej naloži JPEG v vedro `photos`, nato pokliče
+RPC. ID napake in ID fotografije ustvari aplikacija enkrat za obrazec, zato
+ponovni poskus ne podvoji napake: RPC za že shranjeno napako istega uporabnika
+le vrne njen ID, nalaganje pa prepiše isto datoteko (`upsert`). Ob zavrnitvi
+v bazi (pravice, neveljavni podatki) aplikacija datoteko odstrani. Ob nejasnem
+izidu (izgubljen odgovor) jo ohrani, ponovni poskus pa najde shranjeno napako.
+
+Spremembo statusa in nove vnose v zgodovino (13) shranita funkciji
+`public.change_defect_status` in `public.add_defect_entry` z istim lastnikom
+(`gradim_defect_reporter`). Vloga lahko posodobi samo stolpec `defect.status`.
+Če je napako medtem spremenil nekdo drug, aplikacija prikaže sporočilo in
+napako znova naloži, namesto da bi prepisala tujo spremembo.
+
 ### Podrobnosti in zaključek v aplikaciji
 
 `TaskRepository.fetchDetail` z eno poizvedbo iz `task_overview` sestavi
@@ -220,13 +262,17 @@ Pravila uporabljajo funkcije v shemi `private`. Funkcije so `security
 definer`, zato berejo `profile`, `project` in `project_member` ne glede na
 pravila branja uporabnika. Izvaja jih lahko vloga `authenticated`.
 Vloga `gradim_task_creator` lahko kliče tudi funkciji `private.current_company_id()`
-in `private.can_access_project(uuid)`.
+in `private.can_access_project(uuid)`. Vloga `gradim_defect_reporter` lahko kliče
+`private.can_access_project(uuid)`, `private.current_user_id()` in
+`private.next_defect_code()`; zadnjih dveh vloga `authenticated` ne more klicati.
 
 | Funkcija | Vrne |
 | --- | --- |
 | `private.current_company_id()` | podjetje prijavljenega uporabnika, brez profila `null` |
 | `private.is_director()` | ali je prijavljeni uporabnik direktor |
 | `private.can_access_project(project_id)` | direktor podjetja, ki mu pripada projekt, ali član projekta iz istega podjetja |
+| `private.current_user_id()` | ID prijavljenega uporabnika (`auth.uid()`) za vlogo `gradim_defect_reporter` |
+| `private.next_defect_code()` | naslednjo kodo napake (`GR-009` …), privzeta vrednost `defect.code` |
 
 `private.can_access_photo_object` (shramba) uporablja iste funkcije, zato
 dostop do fotografij ni odvisen od pravil branja tabel. Naslovno fotografijo
